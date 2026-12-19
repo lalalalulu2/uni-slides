@@ -85,6 +85,14 @@ def _extract_theme_xml_info(pptx_path: Path) -> dict[str, Any]:
     return info
 
 
+def _safe_shape_type(shape: Any) -> Any:
+    """Safely read shape.shape_type without crashing on exotic WPS/Office shapes (e.g. Ink/3D)."""
+    try:
+        return shape.shape_type
+    except Exception:
+        return None
+
+
 def _collect_dominant_shape_colors(prs: Presentation) -> list[str]:
     """Scan slide masters and layouts for explicit RGB fills (common in custom university templates)."""
     counter: Counter[str] = Counter()
@@ -102,7 +110,7 @@ def _collect_dominant_shape_colors(prs: Presentation) -> list[str]:
                             counter[hx] += area_w
             except Exception:
                 pass
-            if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            if _safe_shape_type(shape) == MSO_SHAPE_TYPE.GROUP:
                 try:
                     scan_shapes(shape.shapes)
                 except Exception:
@@ -126,7 +134,7 @@ def _extract_logo_candidate(prs: Presentation, assets_dir: Path) -> str | None:
 
     def inspect_container(shapes: Any, bonus: float = 0.0) -> None:
         for shape in shapes:
-            if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+            if _safe_shape_type(shape) == MSO_SHAPE_TYPE.PICTURE:
                 try:
                     img = shape.image
                     w_ratio = shape.width / max(slide_w, 1)
@@ -203,7 +211,7 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
             for sh in (*list(layout.shapes), *list(layout.slide_master.shapes)):
                 if getattr(sh, "is_placeholder", False):
                     continue
-                if sh.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                if _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE:
                     if ((sh.width or 0) / slide_w) >= 0.85 and ((sh.height or 0) / slide_h) >= 0.85:
                         has_full_photo_bg = True
                         break
@@ -312,46 +320,54 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
             break
 
     # 5. Content: prioritize real header-title + body/object layouts (never CENTER_TITLE cover clones
-    #    like HKUST-GZ M0.L1 which is misnamed `Title and Content` despite being a dark photo cover!)
+    #    like HKUST-GZ M0.L1, and NEVER cover/closing layouts like BIT `封面样式2-首页3`!)
     reserved = {layout_map.get("cover"), layout_map.get("toc"), layout_map.get("section"), layout_map.get("two_column"), layout_map.get("comparison")}
+    cover_or_closing_kw = ("封面", "首页", "封底", "尾页", "cover", "closing", "ending", "title slide", "标题幻灯片")
+    content_kw = ("标题和内容", "title and content", "title and body", "正文", "内容", "内页")
+
+    def is_cover_or_closing_name(lay: dict[str, Any]) -> bool:
+        return name_match(lay, cover_or_closing_kw)
+
     for lay in light_first:
-        if lay["index"] in reserved:
+        if lay["index"] in reserved or is_cover_or_closing_name(lay):
             continue
-        if name_match(lay, ("标题和内容", "title and content", "正文", "内容")) and has_header_title(lay) >= 1 and content_body_count(lay) >= 1:
+        if name_match(lay, content_kw) and has_header_title(lay) >= 1 and content_body_count(lay) >= 1:
             layout_map["content"] = lay["index"]
             break
     if "content" not in layout_map:
         for lay in light_first:
-            if lay["index"] in reserved:
+            if lay["index"] in reserved or is_cover_or_closing_name(lay):
                 continue
             if has_header_title(lay) >= 1 and content_body_count(lay) == 1 and has_center_title(lay) == 0:
                 layout_map["content"] = lay["index"]
                 break
     if "content" not in layout_map:
-        # Custom templates (e.g. SJTU) use a top BODY title + lower BODY content with no CENTER_TITLE
+        # Custom templates (e.g. SJTU `标题和内容`, BIT `内页样式1-常规`, NEU `内页`) with no CENTER_TITLE
         for lay in light_first:
-            if lay["index"] in reserved:
+            if lay["index"] in reserved or is_cover_or_closing_name(lay):
                 continue
-            if name_match(lay, ("标题和内容", "title and content", "正文", "内容")) and has_center_title(lay) == 0 and has_subtitle(lay) == 0:
+            if name_match(lay, content_kw) and has_center_title(lay) == 0 and has_subtitle(lay) == 0:
                 layout_map["content"] = lay["index"]
                 break
     if "content" not in layout_map:
         for lay in light_first:
-            if lay["index"] in reserved:
+            if lay["index"] in reserved or is_cover_or_closing_name(lay):
                 continue
-            if name_match(lay, ("标题和内容", "title and content", "正文", "内容")):
+            if name_match(lay, content_kw):
                 layout_map["content"] = lay["index"]
                 break
 
     # 6. Title-only: strictly require a header title and 0 body/object/subtitle placeholders
     for lay in light_first:
+        if is_cover_or_closing_name(lay):
+            continue
         if has_header_title(lay) >= 1 and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
-            if name_match(lay, ("仅标题", "title only", "空白页")):
+            if name_match(lay, ("仅标题", "title only", "空白页", "内页")):
                 layout_map["title_only"] = lay["index"]
                 break
     if "title_only" not in layout_map:
         for lay in light_first:
-            if lay["index"] in (layout_map.get("cover"), layout_map.get("section")):
+            if lay["index"] in (layout_map.get("cover"), layout_map.get("section")) or is_cover_or_closing_name(lay):
                 continue
             if has_header_title(lay) >= 1 and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
                 layout_map["title_only"] = lay["index"]
@@ -359,7 +375,7 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
 
     # 7. Closing / Ending layout (by name, or inferred from a thank-you sample slide using a distinct layout)
     for lay in layouts_info:
-        if name_match(lay, ("封底", "末尾", "结束", "致谢", "感谢", "closing", "ending", "thank")):
+        if name_match(lay, ("封底", "尾页", "末尾", "结束", "致谢", "感谢", "closing", "ending", "thank")):
             layout_map["closing"] = lay["index"]
             break
     if "closing" not in layout_map and len(prs.slides) >= 2:
@@ -400,7 +416,7 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
 def _collect_slide_all_text(shapes: Any) -> str:
     parts: list[str] = []
     for sh in shapes:
-        if sh.shape_type == MSO_SHAPE_TYPE.GROUP:
+        if _safe_shape_type(sh) == MSO_SHAPE_TYPE.GROUP:
             try:
                 parts.append(_collect_slide_all_text(sh.shapes))
             except Exception:
@@ -410,6 +426,19 @@ def _collect_slide_all_text(shapes: Any) -> str:
             if t:
                 parts.append(t)
     return " ".join(parts)
+
+
+def _count_text_shapes(shapes: Any) -> int:
+    n = 0
+    for sh in shapes:
+        if _safe_shape_type(sh) == MSO_SHAPE_TYPE.GROUP:
+            try:
+                n += _count_text_shapes(sh.shapes)
+            except Exception:
+                pass
+        elif sh.has_text_frame and sh.text_frame.text.strip():
+            n += 1
+    return n
 
 
 def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[str, int]]:
@@ -423,25 +452,41 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
     if n_slides < 2:
         return "master_layouts", {}
 
-    # Count non-placeholder visual shapes on masters & layouts
-    master_decor = 0
+    # Check whether ANY slide layout across ALL masters actually has usable TITLE + BODY/OBJECT placeholders
+    has_any_usable_content_layout = False
     for master in prs.slide_masters:
-        master_decor += sum(1 for sh in master.shapes if not sh.is_placeholder)
         for layout in master.slide_layouts:
-            master_decor += sum(1 for sh in layout.shapes if not sh.is_placeholder)
+            has_t = False
+            has_b = False
+            for ph in layout.placeholders:
+                try:
+                    pht = str(ph.placeholder_format.type).split(".")[-1].split(" ")[0]
+                except Exception:
+                    continue
+                if pht in ("TITLE", "VERTICAL_TITLE"):
+                    has_t = True
+                elif pht in ("BODY", "OBJECT"):
+                    has_b = True
+            if has_t and has_b:
+                has_any_usable_content_layout = True
+                break
+        if has_any_usable_content_layout:
+            break
 
     slide_chrome_hits = 0
     ph_text_slides = 0
     slide_w = int(prs.slide_width)
     slide_h = int(prs.slide_height)
     prototypes: dict[str, int] = {}
+    toc_candidates: list[tuple[int, int]] = []  # (score, idx)
+    notice_markers = ("使用说明", "更新日志", "注意事项", "请使用office", "changelog", "ppt封面版式", "封面版式", "提示")
 
     for idx, slide in enumerate(prs.slides):
         non_ph_visual = sum(
             1
             for sh in slide.shapes
             if not sh.is_placeholder
-            and sh.shape_type in (MSO_SHAPE_TYPE.PICTURE, MSO_SHAPE_TYPE.GROUP, MSO_SHAPE_TYPE.AUTO_SHAPE)
+            and _safe_shape_type(sh) in (MSO_SHAPE_TYPE.PICTURE, MSO_SHAPE_TYPE.GROUP, MSO_SHAPE_TYPE.AUTO_SHAPE)
         )
         # Only count real content/title placeholders (ignore DATE/FOOTER/SLIDE_NUMBER)
         has_ph_text = False
@@ -457,24 +502,42 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
             slide_chrome_hits += 1
 
         all_txt = _collect_slide_all_text(slide.shapes).lower()
+        n_txt = _count_text_shapes(slide.shapes)
         has_table = any(sh.has_table for sh in slide.shapes)
         has_content_pic = any(
-            sh.shape_type == MSO_SHAPE_TYPE.PICTURE
-            and (sh.width / max(slide_w, 1)) < 0.75
-            and (sh.height / max(slide_h, 1)) < 0.75
-            and (sh.width / max(slide_w, 1)) > 0.22
+            _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE
+            and ((sh.width or 0) / max(slide_w, 1)) < 0.75
+            and ((sh.height or 0) / max(slide_h, 1)) < 0.75
+            and ((sh.width or 0) / max(slide_w, 1)) > 0.22
             for sh in slide.shapes
         )
 
-        if idx == 0:
-            prototypes["cover"] = 0
-        if "toc" not in prototypes and idx > 0 and any(k in all_txt for k in ("目录", "目  录", "目 录", "contents", "outline")):
-            prototypes["toc"] = idx
+        # Cover: skip usage-notice / changelog / category-divider intro slides (e.g. SCUT Slide 0/1, UPC Slide 0)
+        if "cover" not in prototypes and idx <= 5:
+            is_notice = any(m in all_txt for m in notice_markers) and (len(all_txt) < 120 or "更新日志" in all_txt or "office" in all_txt)
+            if not is_notice and not has_table and n_txt >= 1:
+                prototypes["cover"] = idx
+
+        # TOC: collect scored candidates (never slides with tables; strongly prefer `目录`/`contents` with >=3 text boxes!)
+        if idx > prototypes.get("cover", 0) and not has_table:
+            if any(k in all_txt for k in ("目录", "目  录", "目 录", "contents", "outline")):
+                score = 0
+                if any(k in all_txt for k in ("目录", "目  录", "目 录", "contents")):
+                    score += 5
+                if n_txt >= 4:
+                    score += 4
+                elif n_txt >= 3:
+                    score += 2
+                if any(m in all_txt for m in ("01", "1", "章节一", "part 1")):
+                    score += 3
+                toc_candidates.append((score, idx))
+
         if (
             "section" not in prototypes
-            and idx > 0
-            and idx != prototypes.get("toc")
+            and idx > prototypes.get("cover", 0)
+            and not has_table
             and len(slide.shapes) <= 10
+            and not any(k in all_txt for k in ("目录", "目  录", "contents"))
             and (
                 any(k in all_txt for k in ("本章标题", "part 1", "章节", "section", "分隔页", "过渡页", "divider"))
                 or (re.search(r"\b01\b", all_txt) and len(all_txt) < 60)
@@ -485,7 +548,7 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
             "table" not in prototypes
             and has_table
             and idx > 0
-            and idx not in (prototypes.get("toc"), prototypes.get("section"), prototypes.get("closing"))
+            and idx not in (prototypes.get("section"), prototypes.get("closing"))
         ):
             prototypes["table"] = idx
         if "timeline" not in prototypes and any(k in all_txt for k in ("时间线", "阶段一", "流程页", "timeline")):
@@ -494,23 +557,90 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
             prototypes["cards"] = idx
         if "figure" not in prototypes and idx > 1 and has_content_pic and any(k in all_txt for k in ("配图", "两栏图文", "要点")):
             prototypes["figure"] = idx
-        if idx == n_slides - 1 and any(k in all_txt for k in ("感谢", "谢谢", "指正", "thank", "q&a")):
-            prototypes["closing"] = idx
 
-    # Decide mode: prototype-slide-driven decks carry slide-level non-placeholder chrome and rarely fill content placeholders
-    if slide_chrome_hits >= max(2, int(n_slides * 0.6)) and ph_text_slides <= int(n_slides * 0.35):
+    if toc_candidates:
+        toc_candidates.sort(key=lambda item: (-item[0], item[1]))
+        prototypes["toc"] = toc_candidates[0][1]
+        if prototypes.get("section") == prototypes["toc"]:
+            prototypes.pop("section", None)
+
+    # Search from the end backwards for a clean closing slide (never pick a table slide or dense instruction slide!)
+    for idx in range(n_slides - 1, 0, -1):
+        sl = prs.slides[idx]
+        if any(sh.has_table for sh in sl.shapes):
+            continue
+        all_txt = _collect_slide_all_text(sl.shapes).lower()
+        if len(sl.shapes) <= 16 and any(
+            k in all_txt for k in ("感谢", "谢谢", "指正", "thank", "q&a", "q & a", "演讲结束", "汇报完毕", "答辩结束")
+        ):
+            prototypes["closing"] = idx
+            break
+
+    # Decide mode:
+    # 1. Standard prototype-slide-driven decks (slide-level visual chrome, minimal placeholder text), OR
+    # 2. Templates whose SlideLayouts have ZERO usable TITLE+BODY/OBJECT placeholders (e.g. XJTU, HFUT, NENU!)
+    is_clone_mode = (
+        (slide_chrome_hits >= max(2, int(n_slides * 0.6)) and ph_text_slides <= int(n_slides * 0.35))
+        or (not has_any_usable_content_layout and ph_text_slides <= int(n_slides * 0.35))
+    )
+    if is_clone_mode:
         prototypes.setdefault("cover", 0)
-        prototypes.setdefault("closing", n_slides - 1)
-        # Prefer cleanest sparse content slide (e.g. "请输入标题" or sparse body) if no table slide
+        if "closing" not in prototypes:
+            last_sl = prs.slides[n_slides - 1]
+            last_txt = _collect_slide_all_text(last_sl.shapes).lower()
+            last_has_table = any(sh.has_table for sh in last_sl.shapes)
+            looks_like_sample_content = last_has_table or any(
+                m in last_txt for m in ("请输入文本", "输入文本", "商业计划书", "项目简介", "参考左侧", "lorem ipsum")
+            )
+            if not looks_like_sample_content and len(last_sl.shapes) <= 6 and n_slides > 2:
+                prototypes["closing"] = n_slides - 1
+            else:
+                prototypes["closing"] = prototypes["cover"]
+        # Prefer cleanest sparse LIGHT-background content slide (never section dividers like UCAS `Part.02`
+        # dark blue slides, nor TOC/Cover/Closing/icon-pack slides!)
+        bad_lay_kw = ("目录", "contents", "toc", "封面", "cover", "封底", "尾页", "closing", "ending")
+        divider_txt_kw = ("part.", "part ", "章节", "过渡页", "备用图标", "致  谢", "致谢")
+
+        def _slide_is_dark(sl: Any) -> bool:
+            try:
+                for sh in sl.shapes:
+                    if _safe_shape_type(sh) == MSO_SHAPE_TYPE.AUTO_SHAPE:
+                        if ((sh.width or 0) / max(slide_w, 1)) >= 0.72 and ((sh.height or 0) / max(slide_h, 1)) >= 0.72:
+                            if sh.fill and sh.fill.type == 1 and sh.fill.fore_color.rgb is not None:
+                                r, g, b = sh.fill.fore_color.rgb
+                                if (0.299 * r + 0.587 * g + 0.114 * b) < 115:
+                                    return True
+            except Exception:
+                pass
+            return False
+
         clean_content = prototypes.get("table")
         if clean_content is None:
+            scored_content: list[tuple[int, int]] = []
             for idx, slide in enumerate(prs.slides):
                 if idx in (prototypes.get("cover"), prototypes.get("toc"), prototypes.get("section"), prototypes.get("closing")):
                     continue
+                lay_nm = (slide.slide_layout.name or "").lower()
+                if any(k in lay_nm for k in bad_lay_kw):
+                    continue
                 t = _collect_slide_all_text(slide.shapes)
-                if "请输入标题" in t or (len(slide.shapes) <= 7 and idx >= 1):
-                    clean_content = idx
-                    break
+                tl = t.lower()
+                if any(m in tl for m in notice_markers) or any(m in tl for m in divider_txt_kw):
+                    continue
+                is_dark = _slide_is_dark(slide)
+                sc = 0
+                if not is_dark:
+                    sc += 10
+                if "请输入标题" in t:
+                    sc += 8
+                if 4 <= len(slide.shapes) <= 18:
+                    sc += 4
+                elif len(slide.shapes) <= 26:
+                    sc += 2
+                scored_content.append((sc, -len(slide.shapes), idx))
+            if scored_content:
+                scored_content.sort(key=lambda item: (-item[0], -item[1], item[2]))
+                clean_content = scored_content[0][2]
         prototypes.setdefault("content", clean_content if clean_content is not None else min(1, n_slides - 1))
         prototypes.setdefault("two_column", prototypes.get("figure", prototypes["content"]))
         return "clone_slides", prototypes

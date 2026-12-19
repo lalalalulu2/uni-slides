@@ -24,18 +24,19 @@ description: >-
 - **Academic storytelling & Anti-AI-Slop rules**: [academic-guidelines.md](./references/academic-guidelines.md)
 - **Slide IR authoring manual**: [ir-authoring-guide.md](./references/ir-authoring-guide.md)
 - **Format comparison & troubleshooting**: [format-tradeoffs.md](./references/format-tradeoffs.md)
-- **Curated 116-university 985/211 real template catalog**: [catalog.json](./templates/catalog.json)
+- **Curated 152-university Greater China real template catalog**: [catalog.json](./templates/catalog.json)
 - **IR JSON Schema**: [deck_ir.schema.json](./schemas/deck_ir.schema.json)
+- **Document-to-Slides extractor (`.pdf` / `.docx` / `.md`)**: [extract_source.py](./scripts/extract_source.py)
 
 ## Core Principle: Lightweight Skill + Lazy Cache + Real Templates As-Is
 
 1. **Zero-bloat read-only Skill + Lazy `~/.cache/uni-slides/` Cache**:
-   - The `uni-slides` Skill directory itself stays **< 400 KB** and contains **zero bundled binary `.pptx`/image/`.sty` files**—only lightweight scripts, schemas, and the URL metadata catalog (`templates/catalog.json`).
-   - All downloaded upstream templates, auto-generated `theme.json` overrides, and dynamic school registrations are cached lazily per user in **`~/.cache/uni-slides/`** (overridable via `UNI_SLIDES_CACHE_DIR`), so scaling the catalog to 100+ universities adds only a few kilobytes to the Skill.
+   - The `uni-slides` Skill directory itself stays **< 650 KB** and contains **zero bundled binary `.pptx`/image/`.sty` files**—only lightweight scripts, schemas, and the URL metadata catalog (`templates/catalog.json`).
+   - All downloaded upstream templates, auto-generated `theme.json` overrides, and dynamic school registrations are cached lazily per user in **`~/.cache/uni-slides/`** (overridable via `UNI_SLIDES_CACHE_DIR`), so scaling the catalog to 150+ universities adds only a few kilobytes to the Skill.
 
 2. **Automatic 3-tier real template lookup (`discover_template.py` + `build_deck.py`)**:
    - **Tier 1 — Core 6 schools (`thu`, `pku`, `zju`, `fdu`, `sjtu`, `ustc`)**: Curated real upstream `.pptx` + Marp HTML + Beamer `.sty` definitions ready for instant lazy sync into `~/.cache/uni-slides/` (or zero-latency cache hit once fetched).
-   - **Tier 2 — Complete Chinese 985 & 211 catalog (`templates/catalog.json`, 116 universities)**: Covers **all 39 Project 985 + all 76 non-985 Project 211 universities + UCAS** with verified real GitHub `.pptx` / Marp `.css` / Beamer `.sty` sources wherever publicly available, plus explicit `pptx_availability: "intranet_only"` metadata for schools whose official `.pptx` is behind campus intranet. Validate catalog health anytime with `verify_catalog.py --check-remote`.
+   - **Tier 2 — Greater China 152-university catalog (`templates/catalog.json`)**: Covers **all 39 Project 985 + all 76 non-985 Project 211 + UCAS + 8 Hong Kong/Macau + 16 Double First-Class + 12 top research/tech universities** with verified real `.pptx` (114 public) / Marp `.css` (115 real-visual via native Marp + PPTX-to-Marp bridge) / Beamer `.sty` (93) sources, plus explicit `pptx_availability: "intranet_only"` metadata for schools behind campus intranet. Validate catalog health anytime with `verify_catalog.py --check-remote`.
    - **Tier 3 — Live GitHub discovery for ANY other university**: Automatically searches GitHub for `<university>` PPTX / Marp / Beamer repos, inspects actual template files via blobless git tree inspection, downloads the top verified real template into `~/.cache/uni-slides/`, auto-generates `theme.json`, and builds directly on it.
    - **Strict anti-fabrication & intranet-template prompt rule**: If `discover_template.py` returns `requires_user_template: true` (e.g. an intranet-only university `.pptx` not available publicly on GitHub), **DO NOT fabricate an AI template**. Immediately show the user `user_prompt` asking them to send their school's official `.pptx` template once (and mention any other formats that ARE ready publicly, such as Beamer/Marp). As soon as the user sends their `.pptx`, pass `--school "<大学名称>" --template <path.pptx> --save-school` so it is permanently cached in `~/.cache/uni-slides/` for all future runs!
 
@@ -72,6 +73,19 @@ uv run "<SKILL_DIR>/scripts/discover_template.py" \
 - If `formats.<fmt>.ready == true`: proceed directly!
 - If `requires_user_template == true` (e.g. `source == "intranet_only"` or not found publicly): **stop before building** and ask the user concisely using `formats.<fmt>.user_prompt` to send/upload their school's official `.pptx` (or `.sty`) template once (also listing any `available_catalog_formats` that ARE ready immediately). Once the user sends their template file, pass `--save-school` in Step 4 so it is permanently cached in `~/.cache/uni-slides/` and they never have to upload it again!
 
+### Step 2.5 (Optional): Extract Real Figures, Tables & Structure From a Local Paper / Thesis / Report
+
+Whenever the user supplies a local **`.pdf`**, **`.docx`**, or **`.md`** file (e.g. thesis PDF, proposal doc, course lab report, arXiv paper), run `extract_source.py` FIRST so the deck embeds the author's **real figures, real quantitative tables, real formulas, and real references** (never fabricate metrics or charts!):
+
+```bash
+uv run "<SKILL_DIR>/scripts/extract_source.py" path/to/thesis.pdf \
+  --out work/extracted \
+  --draft-ir work/draft.ir.json \
+  --scenario thesis_defense
+```
+
+Then read `work/extracted/source_manifest.json` (and `work/draft.ir.json`), synthesize crisp academic slides referencing the real `figures/*.png` paths in `figure.path`, real `table` values, real `formula.latex`, plus speaker notes & defense Q&A predictions.
+
 ### Step 3: Author & Validate Unified Slide IR (`work/deck.ir.json`)
 
 Read [academic-guidelines.md](./references/academic-guidelines.md) and
@@ -105,7 +119,7 @@ uv run "<SKILL_DIR>/scripts/build_deck.py" \
 ### Step 5: Verify `build_report.json` & Deliver
 
 Confirm in `<out>/build_report.json`:
-- **PPTX**: `mode` is `master_layouts` or `clone_slides` (with `source_template` pointing to the real `.pptx`), `audit.ok == true`, zero `placeholder_leftovers`, expected `slide_count`, and speaker notes attached.
+- **PPTX**: `mode` is `master_layouts` or `clone_slides` (with `source_template` pointing to the real `.pptx`), `audit.ok == true`, `audit.layout_ok == true` (zero geometric OOB/overlap warnings), zero `placeholder_leftovers`, expected `slide_count`, and speaker notes attached.
 - **HTML**: `engine == "marp-cli"`, real Marp theme compiled, offline self-contained, editable `.md` saved alongside `.html`.
 - **LaTeX**: real `.sty` + assets bundled in `overleaf_bundle.zip`, `lint.ok == true`.
 - Report the exact upstream template source used to the user.

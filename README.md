@@ -7,8 +7,9 @@
 [![CI & Catalog Health](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml/badge.svg)](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml)
 [![985 Coverage](https://img.shields.io/badge/985%20覆盖-37%2F39%20(94.9%25)-660874.svg)](./docs/UNIVERSITIES.md)
 [![Public Templates](https://img.shields.io/badge/公开直用-114%2F152%20所高校-00693E.svg)](./docs/UNIVERSITIES.md)
+[![114-School Audited](https://img.shields.io/badge/114%20校压测-0%20崩溃%20·%20自动防重叠-0A7E8C.svg)](#audit-quality)
 [![Formats](https://img.shields.io/badge/格式-PPTX%20%C2%B7%20HTML%20%C2%B7%20LaTeX-1B4F9C.svg)](#quickstart)
-[![Skill Size](https://img.shields.io/badge/Skill%20体积-~500%20KB-E67E22.svg)](#architecture)
+[![Skill Size](https://img.shields.io/badge/Skill%20体积-~570%20KB-E67E22.svg)](#architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 兼容 **Claude Code · Antigravity · Codex · Cursor** 的开源跨平台 AI Agent Skill
@@ -47,9 +48,17 @@ npx skills add lalalalulu2/uni-slides
 
 ![武大、重大、人大、西工大、西农、中央民大真实模板封面效果](./docs/assets/showcase_more_schools.png)
 
+**港澳名校 + 双一流 / 985 多版式实战**（港大、港理工、港科广真实封面 + 合工大/华工原生目录 + 西交母版公式页）：
+
+![港大、港理工、港科广封面与合工大、华工目录、西交公式真实效果](./docs/assets/showcase_v040_schools.png)
+
 **公式、实验表格与双栏内页效果**（自动避让校徽装饰、零重叠、附演讲稿备注）：
 
 ![6 所核心高校真实模板公式与内页效果](./docs/assets/showcase_inner.png)
+
+<a id="audit-quality"></a>
+> **🔬 114 所公开 `.pptx` 全量真实压测背书（`v0.4.0`）**：
+> 我们用同一份 12 页毕业论文答辩大纲，对目录内全部 **114 所公开 `.pptx` 高校**逐一执行了渲染与几何碰撞/越界巡检（`audit_pptx`）+ LibreOffice 视觉核验：**114/114 零崩溃、零空白页、零漏封面/目录/内页**（99/114 零几何警告纯净通过），并自动规避各校母版侧边校徽栏、右上角校徽、多母版坐标漂移与深色底图文字反白问题。
 
 ---
 
@@ -58,9 +67,10 @@ npx skills add lalalalulu2/uni-slides
 | 对比维度 | 普通 AI 生成 PPT | `uni-slides` |
 | --- | --- | --- |
 | **视觉与母版** | AI 自己画的渐变卡片、通用图标，一眼“AI 味” | **直接套用本校真实 `.pptx` / Marp / Beamer 模板**，保留原校徽、底图与字体样式 |
+| **论文直抽与真实性** | 喂 PDF/Word 常丢图丢表，甚至瞎编实验数字 | **内置 `extract_source.py` 一键抽取论文 PDF / `.docx` / `.md`** 中的真实高清实验图、原生表格、LaTeX 公式与参考文献 |
+| **排版防重叠保证** | 换个模板就文字压校徽、越界裁切 | **114 所公开 `.pptx` 全量实测 + 内置几何重叠/越界自动巡检（`audit_pptx`）**，自动避让校徽与侧边栏 |
 | **输出格式** | 往往只支持在线预览或收费导出 PPT | **一次写稿，自由输出 PPTX / HTML（离线单文件）/ LaTeX（Overleaf 压缩包）** |
-| **使用门槛** | 需要手动下载模板、配环境、调格式 | **报出校名 + 格式即可**，全流程本地免费开源，不绑定任何 SaaS 会员 |
-| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~500 KB**（只存地址索引），用哪所学校才按需拉取缓存哪所 |
+| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~570 KB**（只存地址索引），用哪所学校才按需拉取缓存哪所 |
 
 ---
 
@@ -91,11 +101,11 @@ cd uni-slides
 
 ### 第 2 步：直接这样对你的 Agent 说（复制即用）
 
-- 🎓 **毕业论文 / 开题答辩（PowerPoint `.pptx`）**
-  > “帮我把这篇论文 PDF 做成 **浙江大学** 的 **PPTX** 答辩演示文稿，12 页左右，附带每页答辩讲稿和可能被问到的问题。”
+- 📄 **论文 PDF / Word 毕业设计直出答辩 PPT（自动抽真图真表，绝不编造数据）**
+  > “帮我把这份 `./thesis.pdf`（或 `./report.docx`）做成 **浙江大学** 的 **PPTX** 答辩演示文稿，保留原文核心实验图、数据表和公式，附带每页答辩讲稿和可能被问到的问题。”
 - 💻 **组会 / 课程汇报（离线 `HTML`，带数学公式）**
   > “把这份 Markdown 笔记做成 **武汉大学** 的 **HTML** 演示文稿，保留所有 LaTeX 公式，方便我离线用浏览器直接放。”
-- 📄 **学术研讨 / 顶会报告（`LaTeX Beamer`）**
+- 📐 **学术研讨 / 顶会报告（`LaTeX Beamer`）**
   > “基于这份实验记录做一份 **清华大学** 的 **LaTeX Beamer** 汇报，打包成能直接上传 Overleaf 编译的压缩包。”
 - 🔒 **如果你的学校只在校园内网发模板**
   > 直接说校名即可，Agent 不会瞎造假模板，而是提示你把本校 `.pptx` 发它一次——发完自动永久缓存到本地，以后只报校名就能直接出 **PPTX + HTML** 两种格式！
@@ -136,14 +146,18 @@ cd uni-slides
 <summary><b>命令行直接调用（不通过 Agent 也能单跑脚本）</b></summary>
 
 ```bash
-# 直接指定任意高校名 + 格式（自动按需缓存到 ~/.cache/uni-slides/）
+# 0. 从本地论文 PDF / Word (.docx) / Markdown 自动抽取章节、真图、表格、公式和参考文献
+uv run ~/.gemini/config/skills/uni-slides/scripts/extract_source.py \
+  ./my_thesis.pdf --out ./extracted_assets --draft-ir ./draft.ir.json
+
+# 1. 直接指定任意高校名 + 格式（自动按需缓存到 ~/.cache/uni-slides/）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/thesis_defense.ir.json \
   --school "北京大学" \
   --formats html,pptx,latex \
   --out ./pku_thesis_defense
 
-# 内网高校 / 任意高校：导入本校 .pptx 一次并永久记住（同时自动解锁 PPTX + HTML）
+# 2. 内网高校 / 任意高校：导入本校 .pptx 一次并永久记住（同时自动解锁 PPTX + HTML）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/course_report.ir.json \
   --school "兰州大学" \
@@ -152,7 +166,7 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --formats pptx,html \
   --out ./lzu_report
 
-# 查看全部 116 所高校索引 / 远程验活全部上游链接
+# 3. 查看全部 152 所高校索引 / 远程验活全部上游链接
 uv run ~/.gemini/config/skills/uni-slides/scripts/discover_template.py --list-catalog
 uv run ~/.gemini/config/skills/uni-slides/scripts/verify_catalog.py --check-remote
 ```
@@ -160,7 +174,7 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/verify_catalog.py --check-remo
 </details>
 
 <details>
-<summary><b>为什么收录 152 所高校却只有 ~500 KB？（架构说明）</b></summary>
+<summary><b>为什么收录 152 所高校却只有 ~570 KB？（架构说明）</b></summary>
 
 - **零二进制只读 Skill**：Skill 本体仅包含内嵌 PEP 723 依赖的 Python 脚本、IR 规范与 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 地址索引，不打包任何 `.pptx` / 图片 / `.sty`；
 - **按需懒加载缓存**：首次指定某所高校时，才把该校单个模板拉取到 `~/.cache/uni-slides/`（支持 `UNI_SLIDES_CACHE_DIR` 自定义），对高校官网几百 MB 的 ZIP / RAR 大包自动采用 **HTTP 206 Range 单文件提取**，无需整包下载；

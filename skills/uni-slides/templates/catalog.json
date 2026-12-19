@@ -985,9 +985,9 @@
       "pptx_availability": "public",
       "sources": {
         "pptx": {
-          "repo": "luhuiwang/Marp-Theme-For-XJTU",
+          "repo": "hongzhuan/XJTU-PPT-template",
           "branch": "main",
-          "raw_file": "Slides.pptx"
+          "raw_file": "template/xjtu-report-template-v2.pptx"
         },
         "beamer": {
           "repo": "yeliqin666/xjtu-slide-latex-template",
@@ -2034,9 +2034,9 @@
       "pptx_availability": "public",
       "sources": {
         "pptx": {
-          "repo": "cita-777/hfut-awesome-marp-theme",
-          "branch": "master",
-          "raw_file": "assets/example3.pptx"
+          "repo": "linmohan00-rgb/hfut-presentation-studio",
+          "branch": "main",
+          "raw_file": "assets/templates/academic-clean.pptx"
         },
         "beamer": {
           "repo": "sxhfut/Beamer-HFUT",

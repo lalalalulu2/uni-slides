@@ -51,7 +51,7 @@
 | 四川大学 | `scu` | ✅ [`NING0121/SCU_PPT_template`](https://github.com/NING0121/SCU_PPT_template) | ✅ 真实 PPTX 派生 Marp | ✅ [`FvNCCR228/SCU-Beamer-Theme`](https://github.com/FvNCCR228/SCU-Beamer-Theme) |
 | 电子科技大学 | `uestc` | ✅ [`pyzw618/uestc-create`](https://github.com/pyzw618/uestc-create) | ✅ 真实 PPTX 派生 Marp | ✅ [`wangzhengren/UESTC_Beamer`](https://github.com/wangzhengren/UESTC_Beamer) |
 | 重庆大学 | `cqu` | ✅ [公开直链 (`github.com`)](https://github.com/Zhaoyihang-PRC/cqu-ppt-skill/releases/download/v1.1.0/CQU-PPT-Skill-LayoutOnly-Windows-v1.1.0.zip) | ✅ 真实 PPTX 派生 Marp | ✅ [`Will-hxw/CQU-Beamer-LaTeXPPT`](https://github.com/Will-hxw/CQU-Beamer-LaTeXPPT) |
-| 西安交通大学 | `xjtu` | ✅ [`luhuiwang/Marp-Theme-For-XJTU`](https://github.com/luhuiwang/Marp-Theme-For-XJTU) | ✅ 真实 PPTX 派生 Marp | ✅ [`yeliqin666/xjtu-slide-latex-template`](https://github.com/yeliqin666/xjtu-slide-latex-template) |
+| 西安交通大学 | `xjtu` | ✅ [`hongzhuan/XJTU-PPT-template`](https://github.com/hongzhuan/XJTU-PPT-template) | ✅ 真实 PPTX 派生 Marp | ✅ [`yeliqin666/xjtu-slide-latex-template`](https://github.com/yeliqin666/xjtu-slide-latex-template) |
 | 西北工业大学 | `nwpu` | ✅ [`Drunk-guardian/Nwpu-Ppt`](https://github.com/Drunk-guardian/Nwpu-Ppt) | ✅ 真实 PPTX 派生 Marp | ✅ [`ruiguoz/NWPU-BEAMER`](https://github.com/ruiguoz/NWPU-BEAMER) |
 | 西北农林科技大学 | `nwafu` | ✅ [官网直链 (`xj.nwafu.edu.cn`)](https://xj.nwafu.edu.cn/docs/2025-12/9b5b2fdc1a4940abb265a50f6a350bbc.pptx) | ✅ 真实 PPTX 派生 Marp | ✅ [University_Beamer_Collection (`NWAFU`)](https://github.com/Anthony827624/University_Beamer_Collection) |
 | 兰州大学 | `lzu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`Monika-shipship/Elegant-LZU-beamer`](https://github.com/Monika-shipship/Elegant-LZU-beamer) |
@@ -162,7 +162,7 @@
 | 中国药科大学 | `cpu` | ✅ [官网直链 (`90.cpu.edu.cn`)](https://90.cpu.edu.cn/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=2136561208&wbfileid=215B6A9E62434CB1EC85640D7CFC483A) | ✅ 真实 PPTX 派生 Marp | ⚪ 需提供 `.sty` |
 | 南京师范大学 | `njnu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
 | 安徽大学 | `ahu` | ✅ [`hornhuang/ppt_themes`](https://github.com/hornhuang/ppt_themes) | ✅ 真实 PPTX 派生 Marp | ⚪ 需提供 `.sty` |
-| 合肥工业大学 | `hfut` | ✅ [`cita-777/hfut-awesome-marp-theme`](https://github.com/cita-777/hfut-awesome-marp-theme) | ✅ 真实 PPTX 派生 Marp | ✅ [`sxhfut/Beamer-HFUT`](https://github.com/sxhfut/Beamer-HFUT) |
+| 合肥工业大学 | `hfut` | ✅ [`linmohan00-rgb/hfut-presentation-studio`](https://github.com/linmohan00-rgb/hfut-presentation-studio) | ✅ 真实 PPTX 派生 Marp | ✅ [`sxhfut/Beamer-HFUT`](https://github.com/sxhfut/Beamer-HFUT) |
 | 福州大学 | `fzu` | ✅ [`hornhuang/ppt_themes`](https://github.com/hornhuang/ppt_themes) | ✅ 真实 PPTX 派生 Marp | ✅ [`yJader/FZU-SINTEF-Beamer-Template`](https://github.com/yJader/FZU-SINTEF-Beamer-Template) |
 | 南昌大学 | `ncu` | ✅ [官网直链 (`video.ncu.edu.cn`)](https://video.ncu.edu.cn/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=2052782712&wbfileid=AA56FA2DDE6E8D076EF87102A6BCE461) | ✅ 真实 PPTX 派生 Marp | ⚪ 需提供 `.sty` |
 | 中国石油大学（华东） | `upc` | ✅ [官网直链 (`pe.upc.edu.cn`)](https://pe.upc.edu.cn/_upload/article/files/b0/93/04236fd844cda87878f401cbe915/84056b45-24f2-49e6-b9c8-df79fbdebadd.pptx) | ✅ 真实 PPTX 派生 Marp | ⚪ 需提供 `.sty` |

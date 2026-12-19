@@ -647,3 +647,126 @@ def test_multi_master_layout_flattening_and_light_master_preference() -> None:
     assert layout_map["two_column"] == 6   # Master 2 light 'Two Content'
     assert "comparison" not in layout_map  # Misnamed 0-body 'Comparison' rejected!
     assert layout_map["title_only"] == 7   # Master 2 light TITLE-only layout!
+
+
+def test_extract_source_pdf_docx_markdown_and_build_deck(tmp_path: Path) -> None:
+    """End-to-end test for source-to-slides intake: .md, .pdf, and .docx documents
+    with real embedded figures, tables, formulas, and references extract cleanly into
+    a schema-valid Slide IR and render onto a real university template with zero overlaps."""
+    import json
+    from PIL import Image
+
+    script = REPO_ROOT / "skills" / "uni-slides" / "scripts" / "extract_source.py"
+    validate_script = REPO_ROOT / "skills" / "uni-slides" / "scripts" / "validate_ir.py"
+
+    # 1. Create a real sample figure PNG
+    fig_png = tmp_path / "exp_curve.png"
+    Image.new("RGB", (480, 320), (30, 80, 150)).save(fig_png)
+
+    # 2. Markdown source with headings, pipe table, formula, local image, and references
+    md_file = tmp_path / "lab_report.md"
+    md_file.write_text(
+        "# 基于动态剪枝的边缘视觉推理优化\n\n"
+        "## 1. 研究背景与问题定义\n"
+        "边缘设备上 Vision Transformer 的二次方注意力开销导致延迟超过 40ms。\n"
+        "现有静态剪枝方法难以兼顾复杂目标场景的识别精度。\n\n"
+        "## 2. 方法设计与优化目标\n"
+        "我们提出硬件延迟感知的动态令牌路由模块，联合优化分类损失与期望延迟：\n"
+        "$$\\mathcal{L}_{total} = \\mathcal{L}_{CE}(y, \\hat{y}) + \\lambda \\sum_{l=1}^{L} (T_l / T_{target} - 1)^2$$\n\n"
+        "## 3. 实验结果与对比\n"
+        "![图 1: Jetson Orin Nano 实测延迟与精度对比](exp_curve.png)\n\n"
+        "| 模型配置 | GFLOPs | 实测延迟 (ms) | Top-1 Acc (%) |\n"
+        "| --- | --- | --- | --- |\n"
+        "| ViT-Base | 17.6 | 43.2 | 82.0 |\n"
+        "| 本文方法 | 8.3 | 18.0 | 82.6 |\n\n"
+        "## 参考文献\n"
+        "[1] Dosovitskiy A, et al. An Image is Worth 16x16 Words. ICLR, 2021.\n"
+        "[2] Rao Y, et al. DynamicViT: Efficient Vision Transformers. NeurIPS, 2021.\n",
+        encoding="utf-8",
+    )
+
+    md_out = tmp_path / "md_extracted"
+    md_draft = tmp_path / "md_draft.ir.json"
+    p_md = subprocess.run(
+        ["uv", "run", str(script), str(md_file), "--out", str(md_out), "--draft-ir", str(md_draft)],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert p_md.returncode == 0, f"extract_source md failed:\n{p_md.stdout}\n{p_md.stderr}"
+    md_summary = json.loads(p_md.stdout)
+    assert md_summary["source_type"] == "markdown"
+    assert md_summary["sections_count"] >= 3
+    assert md_summary["tables_count"] == 1
+    assert md_summary["figures_count"] == 1
+    assert md_summary["formulas_count"] == 1
+    assert md_summary["references_count"] == 2
+
+    # Validate generated draft IR against official deck_ir.schema.json
+    p_val = subprocess.run(["uv", "run", str(validate_script), str(md_draft)], capture_output=True, text=True, timeout=60)
+    assert p_val.returncode == 0, f"validate_ir failed on draft IR:\n{p_val.stdout}\n{p_val.stderr}"
+
+    # Build a real university PPTX (THU) directly from the extracted draft IR!
+    report = build_deck(
+        ir_path=md_draft,
+        out_dir=tmp_path / "deck_from_md",
+        formats=["pptx"],
+        school="thu",
+        auto_fetch=False,
+    )
+    aud = report["outputs"]["pptx"]["audit"]
+    assert aud["ok"] is True, aud["placeholder_leftovers"]
+    assert aud["layout_ok"] is True, aud["layout_warnings"]
+    assert aud["native_tables"] >= 1
+    assert aud["embedded_pictures"] >= 1
+
+    # 3. Also create a real synthetic PDF & DOCX inside a uv helper and verify both extract cleanly
+    gen_code = f"""
+import pymupdf, docx
+from pathlib import Path
+fig = Path({str(fig_png)!r})
+# PDF with text + embedded figure
+doc = pymupdf.open()
+pg = doc.new_page()
+pg.insert_text((72, 72), "Distributed Consensus Engine Design\\n1 Introduction\\nConsensus guarantees safety.\\n2 Experiments\\nFigure 1: Throughput scaling curve.\\n[1] Ongaro D, Ousterhout J. Raft Consensus Algorithm. USENIX ATC, 2014.")
+pg.insert_image(pymupdf.Rect(72, 220, 360, 400), filename=str(fig))
+doc.save({str(tmp_path / "sample.pdf")!r})
+doc.close()
+# DOCX with heading + table + embedded figure
+d = docx.Document()
+d.add_heading("Distributed Consensus Report", level=0)
+d.add_heading("1. System Architecture", level=1)
+d.add_paragraph("Decoupled state machine with ReadIndex optimization.")
+t = d.add_table(rows=2, cols=3)
+for i, h in enumerate(["Method", "QPS", "P99"]): t.rows[0].cells[i].text = h
+for i, v in enumerate(["ReadIndex", "45.1k", "7.6ms"]): t.rows[1].cells[i].text = v
+d.add_picture(str(fig), width=docx.shared.Inches(3.5))
+d.save({str(tmp_path / "sample.docx")!r})
+"""
+    p_gen = subprocess.run(
+        ["uv", "run", "--with", "pymupdf", "--with", "python-docx", "python3", "-c", gen_code],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert p_gen.returncode == 0, p_gen.stderr
+
+    p_pdf = subprocess.run(
+        ["uv", "run", str(script), str(tmp_path / "sample.pdf"), "--out", str(tmp_path / "pdf_ext"), "--draft-ir", str(tmp_path / "pdf_draft.ir.json")],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert p_pdf.returncode == 0, f"PDF extract failed:\n{p_pdf.stdout}\n{p_pdf.stderr}"
+    pdf_sum = json.loads(p_pdf.stdout)
+    assert pdf_sum["source_type"] == "pdf" and pdf_sum["figures_count"] >= 1 and pdf_sum["references_count"] >= 1
+
+    p_docx = subprocess.run(
+        ["uv", "run", str(script), str(tmp_path / "sample.docx"), "--out", str(tmp_path / "docx_ext"), "--draft-ir", str(tmp_path / "docx_draft.ir.json")],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert p_docx.returncode == 0, f"DOCX extract failed:\n{p_docx.stdout}\n{p_docx.stderr}"
+    docx_sum = json.loads(p_docx.stdout)
+    assert docx_sum["source_type"] == "docx" and docx_sum["tables_count"] == 1 and docx_sum["figures_count"] == 1

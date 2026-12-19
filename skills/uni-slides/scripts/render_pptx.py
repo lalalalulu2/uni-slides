@@ -179,6 +179,26 @@ def _add_picture_fit(slide: Any, img_path: Path, left: float, top: float, max_w:
     return slide.shapes.add_picture(str(img_path), Inches(x), Inches(y), width=Inches(w), height=Inches(h))
 
 
+def _safe_shape_type(shape: Any) -> Any:
+    """Safely read shape.shape_type without crashing on exotic WPS/Office shapes (e.g. Ink/3D)."""
+    try:
+        return shape.shape_type
+    except Exception:
+        return None
+
+
+def _is_off_canvas(bx: float, by: float, bw: float, bh: float, w_in: float, h_in: float, name: str = "") -> bool:
+    """Detect template helper/animation shapes parked outside the visible slide canvas
+    (e.g. NKU/JLU `HSVmode:HSV` at y=-0.73, NEFU draft boxes at y=8.34)."""
+    if name.startswith("HSVmode"):
+        return True
+    if (by + bh) < 0.05 or by > (h_in - 0.05):
+        return True
+    if (bx + bw) < 0.05 or bx > (w_in - 0.05):
+        return True
+    return False
+
+
 def _all_slide_layouts(prs: Presentation) -> list[Any]:
     """Return all SlideLayouts across ALL slide masters in flat index order."""
     return [lay for master in prs.slide_masters for lay in master.slide_layouts]
@@ -207,7 +227,7 @@ def _iter_shapes_with_boxes(
             gx, gy, gw, gh = lx, ly, lw, lh
             cur_sx, cur_sy = 1.0, 1.0
         out.append((sh, (gx / 914400.0, gy / 914400.0, gw / 914400.0, gh / 914400.0), cur_sx, cur_sy))
-        if sh.shape_type == MSO_SHAPE_TYPE.GROUP:
+        if _safe_shape_type(sh) == MSO_SHAPE_TYPE.GROUP:
             try:
                 xfrm = sh._element.find(f".//{qn('p:grpSpPr')}/{qn('a:xfrm')}")
                 chx = chy = chw = chh = 0.0
@@ -334,6 +354,36 @@ def _set_cell_borders(cell: Any, top: tuple[str, int] | None = None, bottom: tup
     _make_ln("a:lnB", bottom)
 
 
+def _slide_has_dark_background(slide: Any) -> bool:
+    """Detect whether a slide sits on a dark solid-fill background (lum < 115) so text/tables
+    never render dark-on-dark (e.g. UCAS dark blue slides or dark-theme university masters)."""
+    try:
+        sw = float(slide.part.package.presentation_part.presentation.slide_width or 1)
+        sh_tot = float(slide.part.package.presentation_part.presentation.slide_height or 1)
+    except Exception:
+        sw, sh_tot = 12192000.0, 6858000.0
+    try:
+        for sh in slide.shapes:
+            if _safe_shape_type(sh) == MSO_SHAPE_TYPE.AUTO_SHAPE:
+                if ((sh.width or 0) / sw) >= 0.72 and ((sh.height or 0) / sh_tot) >= 0.72:
+                    if sh.fill and sh.fill.type == 1 and sh.fill.fore_color.rgb is not None:
+                        r, g, b = sh.fill.fore_color.rgb
+                        if (0.299 * r + 0.587 * g + 0.114 * b) < 115:
+                            return True
+        for elem in (slide._element, slide.slide_layout._element, slide.slide_layout.slide_master._element):
+            bg = elem.cSld.find(qn("p:bg"))
+            if bg is not None:
+                srgb = bg.find(f".//{qn('a:srgbClr')}")
+                if srgb is not None and srgb.attrib.get("val"):
+                    hx = srgb.attrib["val"]
+                    r, g, b = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+                    if (0.299 * r + 0.587 * g + 0.114 * b) < 115:
+                        return True
+    except Exception:
+        pass
+    return False
+
+
 def _add_native_table(
     slide: Any,
     tbl_spec: dict[str, Any],
@@ -342,6 +392,7 @@ def _add_native_table(
     header_fill_hex: str | None = None,
     alt_fill_hex: str | None = None,
     scale: float = 1.0,
+    dark_bg: bool = False,
 ) -> Any:
     x, y, w, h = box
     headers = tbl_spec.get("headers", [])
@@ -374,13 +425,13 @@ def _add_native_table(
     tbl_h = min(h, max(_est_table_h_in(hdr_pt, body_pt), 0.44 * scale * n_rows))
     table_shape = slide.shapes.add_table(n_rows, n_cols, Inches(x), Inches(y), Inches(w), Inches(tbl_h))
     table = table_shape.table
-    # Explicitly set compact row heights so LibreOffice/PowerPoint respect `tbl_h <= h`
     per_row_h = Inches(tbl_h / max(n_rows, 1))
     for row in table.rows:
         row.height = per_row_h
 
-    thick = ("#1A1A1A", 20000)
-    thin = ("#1A1A1A", 10000)
+    line_hex = "#E2E8F0" if dark_bg else "#1A1A1A"
+    thick = (line_hex, 20000)
+    thin = (line_hex, 10000)
     cell_vpad = Inches(max(0.02, 0.04 * scale))
     cell_hpad = Inches(max(0.04, 0.07 * scale))
 
@@ -399,7 +450,7 @@ def _add_native_table(
         else:
             cell.fill.background()
             _set_cell_borders(cell, top=thick, bottom=thin)
-            fg = "#1A1A1A"
+            fg = "#FFFFFF" if dark_bg else "#1A1A1A"
         p = cell.text_frame.paragraphs[0]
         p.alignment = PP_ALIGN.LEFT if c_i == 0 else PP_ALIGN.CENTER
         r = p.add_run()
@@ -418,7 +469,7 @@ def _add_native_table(
             cell.margin_right = cell_hpad
             if is_hi:
                 cell.fill.solid()
-                cell.fill.fore_color.rgb = _rgb("#EDF3FA" if header_fill_hex else "#F3F4F6")
+                cell.fill.fore_color.rgb = _rgb("#1E3A5F" if dark_bg else ("#EDF3FA" if header_fill_hex else "#F3F4F6"))
             elif alt_fill_hex and (r_i % 2 == 1):
                 cell.fill.solid()
                 cell.fill.fore_color.rgb = _rgb(alt_fill_hex)
@@ -429,7 +480,8 @@ def _add_native_table(
             p.alignment = PP_ALIGN.LEFT if c_i == 0 else PP_ALIGN.CENTER
             r = p.add_run()
             r.text = _clean_md_inline(val)
-            _set_text_style(r, body_font, body_pt, colors["primary"] if is_hi else "#222222", bold=is_hi)
+            txt_c = ("#FFFFFF" if is_hi else "#E2E8F0") if dark_bg else (colors["primary"] if is_hi else "#222222")
+            _set_text_style(r, body_font, body_pt, txt_c, bold=is_hi)
 
     return table_shape
 
@@ -496,6 +548,7 @@ def _fill_plain_bullets(
     box_w_in: float | None = None,
     box_h_in: float | None = None,
     scale: float = 1.0,
+    dark_bg: bool = False,
 ) -> None:
     """Plain native bullet text inside a clean textbox with dynamic height-fit auto-shrink."""
     tf.clear()
@@ -546,16 +599,16 @@ def _fill_plain_bullets(
 
         r_dot = p.add_run()
         r_dot.text = "•  "
-        _set_text_style(r_dot, body_font, eff_base, colors["primary"], bold=True)
+        _set_text_style(r_dot, body_font, eff_base, "#93C5FD" if dark_bg else colors["primary"], bold=True)
 
         if b["label"]:
             r_lbl = p.add_run()
             r_lbl.text = f"{_clean_md_inline(b['label'])}："
-            _set_text_style(r_lbl, body_font, eff_base, "#111111", bold=True)
+            _set_text_style(r_lbl, body_font, eff_base, "#FFFFFF" if dark_bg else "#111111", bold=True)
 
         r_txt = p.add_run()
         r_txt.text = _clean_md_inline(b["text"])
-        _set_text_style(r_txt, body_font, eff_base, "#1F1F1F", bold=False)
+        _set_text_style(r_txt, body_font, eff_base, "#F1F5F9" if dark_bg else "#1F1F1F", bold=False)
 
         for sub in b["sub"]:
             sp = tf.add_paragraph()
@@ -564,7 +617,7 @@ def _fill_plain_bullets(
             sp.line_spacing = 1.18
             r_st = sp.add_run()
             r_st.text = f"    –  {_clean_md_inline(sub)}"
-            _set_text_style(r_st, body_font, eff_sub, "#4A4A4A", bold=False)
+            _set_text_style(r_st, body_font, eff_sub, "#CBD5E1" if dark_bg else "#4A4A4A", bold=False)
 
 
 def _populate_plain_body(
@@ -580,18 +633,31 @@ def _populate_plain_body(
     scale: float = 1.0,
 ) -> None:
     """Populate clean, unboxed plain academic content inside safe bounding box (x, y, w, h).
-    Proportionally scales fonts & spacing for non-standard canvases (e.g. 10x5.62, 6.31x3.55)
-    and auto-shrinks overflowing text so zero content clips or collides with footers."""
+    Proportionally scales fonts & spacing for non-standard canvases (e.g. 10x5.62, 6.31x3.55, 28.33x15.94),
+    switches to high-contrast light colors on dark backgrounds, and auto-shrinks overflowing text."""
     x, y, w, h = box
-    sc = max(0.45, min(1.08, scale))
+    sc = max(0.45, min(2.25, scale))
+    dark_bg = _slide_has_dark_background(slide)
     layout = slide_ir.get("layout", "content")
     colors = theme["colors"]
+    pri_fg = "#93C5FD" if dark_bg else colors["primary"]
+    ink_fg = "#F8FAFC" if dark_bg else "#1A1A1A"
+    body_fg = "#E2E8F0" if dark_bg else "#222222"
+    muted_fg = "#CBD5E1" if dark_bg else "#595959"
     head_font = theme["typography"]["pptx_heading_font"]
     body_font = theme["typography"]["pptx_body_font"]
 
     def _fit_tb(bx: float, by: float, bw: float, bh: float, text: str, font: str, base_pt: float, color: str, bold: bool = False, align: PP_ALIGN = PP_ALIGN.LEFT, valign: MSO_ANCHOR = MSO_ANCHOR.TOP, min_pt: float = 8.0) -> Any:
+        eff_c = color
+        if dark_bg:
+            if color == colors["primary"]:
+                eff_c = pri_fg
+            elif color in ("#1A1A1A", "#1F2328", "#222222", "#333333"):
+                eff_c = ink_fg
+            elif color in ("#4A4A4A", "#595959"):
+                eff_c = muted_fg
         sz = _fit_font_size_for_box(text.splitlines() or [""], max(min_pt, base_pt * sc), bw * 72.0, bh * 72.0, min_pt=min_pt)
-        return _add_textbox(slide, bx, by, bw, bh, text, font, sz, color, bold=bold, align=align, valign=valign)
+        return _add_textbox(slide, bx, by, bw, bh, text, font, sz, eff_c, bold=bold, align=align, valign=valign)
 
     if layout == "toc":
         items = slide_ir.get("toc_items", [])
@@ -644,7 +710,7 @@ def _populate_plain_body(
         note_h = (0.50 * sc) if slide_ir.get("callout") else 0.0
         bl_h = max(0.8 * sc, (y + h) - cur_y - note_h - 0.08 * sc)
         tb = slide.shapes.add_textbox(Inches(x), Inches(cur_y), Inches(w), Inches(bl_h))
-        _fill_plain_bullets(tb.text_frame, slide_ir.get("bullets", []), theme, box_w_in=w, box_h_in=bl_h, scale=sc)
+        _fill_plain_bullets(tb.text_frame, slide_ir.get("bullets", []), theme, box_w_in=w, box_h_in=bl_h, scale=sc, dark_bg=dark_bg)
         if slide_ir.get("callout"):
             co = slide_ir["callout"]
             _fit_tb(
@@ -745,6 +811,7 @@ def _populate_plain_body(
             header_fill_hex=table_header_fill,
             alt_fill_hex=table_alt_fill,
             scale=sc,
+            dark_bg=dark_bg,
         )
         if slide_ir.get("callout"):
             co = slide_ir["callout"]
@@ -782,23 +849,25 @@ def _populate_plain_body(
     elif layout == "formula":
         fm = slide_ir.get("formula") or {}
         cur_y = y
+        note_h = (min(0.44 * sc, h * 0.16)) if fm.get("note") else 0.0
         if fm.get("description"):
-            dh = 0.36 * sc
+            dh = min(0.36 * sc, h * 0.14)
             _fit_tb(x, cur_y, w, dh, fm["description"], body_font, 14.0, "#1A1A1A", bold=True)
-            cur_y += dh + 0.06 * sc
-        eq_h = min(1.20 * sc, h * 0.32)
+            cur_y += dh + 0.05 * sc
+        avail_after_desc = max(0.8 * sc, (y + h) - cur_y - note_h)
+        eq_h = min(1.15 * sc, max(0.50 * sc, avail_after_desc * 0.34))
         formula_png = _render_formula_png(fm.get("latex", ""), cache_dir)
         if formula_png and formula_png.exists():
             _add_picture_fit(slide, formula_png, x + 0.20 * sc, cur_y, w - 0.40 * sc, eq_h)
         else:
             _fit_tb(x + 0.20 * sc, cur_y, w - 0.40 * sc, eq_h, fm.get("latex", ""), "Consolas", 14.0, "#1A1A1A", align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
-        cur_y += eq_h + 0.14 * sc
+        cur_y += eq_h + 0.10 * sc
 
-        note_h = (0.44 * sc) if fm.get("note") else 0.0
         symbols = fm.get("symbols", [])
         if symbols:
             sym_bullets = [{"label": _pretty_math_unicode(s.get("symbol", "")), "text": s.get("meaning", "")} for s in symbols]
-            sym_h = max(0.7 * sc, (y + h) - cur_y - note_h - 0.06 * sc)
+            # Strictly cap sym_h so it NEVER overlaps the bottom note!
+            sym_h = max(0.35 * sc, (y + h) - cur_y - note_h - (0.06 * sc if note_h else 0.0))
             tb = slide.shapes.add_textbox(Inches(x), Inches(cur_y), Inches(w), Inches(sym_h))
             _fill_plain_bullets(tb.text_frame, sym_bullets, theme, base_size=13.0, sub_size=11.5, box_w_in=w, box_h_in=sym_h, scale=sc)
         if fm.get("note"):
@@ -867,9 +936,13 @@ def _split_title_and_body_placeholders(
     sy = h_in / 7.5
     content_phs: list[Any] = []
     explicit_title = None
+    non_text_ph_types = (
+        "DATE", "FOOTER", "SLIDE_NUMBER", "HEADER",
+        "PICTURE", "MEDIA_CLIP", "CHART", "TABLE", "ORG_CHART", "BITMAP", "SLIDE_IMAGE",
+    )
     for ph in slide.placeholders:
         pht = str(ph.placeholder_format.type)
-        if any(k in pht for k in ("DATE", "FOOTER", "SLIDE_NUMBER", "HEADER")):
+        if any(k in pht for k in non_text_ph_types) or not ph.has_text_frame:
             continue
         if "TITLE" in pht and "SUBTITLE" not in pht and explicit_title is None:
             explicit_title = ph
@@ -980,7 +1053,7 @@ def _render_slide_master_layout(
     h_in = prs.slide_height / 914400.0
     sx = w_in / 13.333
     sy = h_in / 7.5
-    scale = max(0.45, min(1.08, min(sx, sy)))
+    scale = max(0.45, min(2.25, min(sx, sy)))
 
     def _set_ph_text_fit(ph: Any, lines_or_str: str | list[str], default_pt: float = 20.0, min_pt: float = 10.5) -> None:
         text_lines = lines_or_str.splitlines() if isinstance(lines_or_str, str) else list(lines_or_str)
@@ -1035,7 +1108,26 @@ def _render_slide_master_layout(
                     _set_ph_text_fit(title_ph, title_txt, default_pt=max(26.0, 40.0 * scale), min_pt=max(16.0, 20.0 * scale))
                 used.add(title_ph.placeholder_format.idx)
             has_body_author = False
-            if len(bodies) >= 2:
+            if title_ph is None and not bodies:
+                # Master cover layout had zero text placeholders (e.g. BIT/WHUT/CUGB/SNNU/SWPU) -> clean synthesized cover text!
+                head_font = theme["typography"]["pptx_heading_font"]
+                body_font = theme["typography"]["pptx_body_font"]
+                pri = theme["colors"]["primary"]
+                t_sz = _fit_font_size_for_box([title_txt], max(20.0, 32.0 * scale), (w_in - 1.6 * sx) * 72.0, 1.5 * sy * 72.0, min_pt=16.0)
+                _add_textbox(slide, 0.8 * sx, 2.2 * sy, w_in - 1.6 * sx, 1.5 * sy, title_txt, head_font, t_sz, pri, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+                info_lines = "\n".join(p for p in [sub_line, author_line, meta_line] if p)
+                if info_lines:
+                    _add_textbox(slide, 1.0 * sx, 4.1 * sy, w_in - 2.0 * sx, 1.4 * sy, info_lines, body_font, max(11.0, 15.0 * scale), "#333333", align=PP_ALIGN.CENTER)
+                has_body_author = True
+            elif title_ph is None and bodies:
+                # Cover layout only has BODY placeholders -> put title in bodies[0], metadata in bodies[1] (or appended)
+                _set_ph_text_fit(bodies[0], title_txt, default_pt=max(22.0, 34.0 * scale), min_pt=max(15.0, 18.0 * scale))
+                used.add(bodies[0].placeholder_format.idx)
+                if len(bodies) >= 2:
+                    _set_ph_text_fit(bodies[1], [p for p in [sub_line, author_line, meta_line] if p], default_pt=max(13.0, 18.0 * scale), min_pt=max(10.0, 11.5 * scale))
+                    used.add(bodies[1].placeholder_format.idx)
+                has_body_author = True
+            elif len(bodies) >= 2:
                 # Two-slot cover (e.g. SJTU 1_封面 / UM 标题: BODY 0 = subtitle/author, BODY 1 = affiliation/date)
                 p0_txt = f"{sub_line}  ·  {meta.get('author', '')}" if sub_line else author_line
                 p1_txt = meta_line or meta.get("date", "")
@@ -1096,9 +1188,69 @@ def _render_slide_master_layout(
                 # Single-placeholder dedicated closing layout (e.g. SJTU L[10] 封底)
                 _set_ph_text_fit(bodies[0], [p for p in [c_title, c_sub] if p], default_pt=max(18.0, 26.0 * scale), min_pt=max(12.0, 14.0 * scale))
                 used.add(bodies[0].placeholder_format.idx)
+            else:
+                # Closing layout has zero text placeholders (e.g. SEU/XMU/BUCT/CUGB/NJMU blank closing layout)
+                head_font = theme["typography"]["pptx_heading_font"]
+                body_font = theme["typography"]["pptx_body_font"]
+                pri = theme["colors"]["primary"]
+                _add_textbox(slide, 1.0 * sx, 2.5 * sy, w_in - 2.0 * sx, 1.0 * sy, c_title, head_font, max(22.0, 34.0 * scale), pri, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+                _add_textbox(slide, 1.0 * sx, 3.65 * sy, w_in - 2.0 * sx, 0.55 * sy, c_sub, body_font, max(12.0, 17.0 * scale), "#444444", align=PP_ALIGN.CENTER)
+                if c_meta:
+                    _add_textbox(slide, 1.0 * sx, 4.45 * sy, w_in - 2.0 * sx, 0.45 * sy, c_meta, body_font, max(10.5, 13.5 * scale), "#595959", align=PP_ALIGN.CENTER)
 
         _remove_unused_placeholders(slide, used)
         return slide
+
+    def _clamp_title_ph_in_slide(tph: Any) -> None:
+        """Clamp master Title placeholders authored past the right slide edge (e.g. SHZU Title 1 at x=9.3, w=5.83)."""
+        if tph is None:
+            return
+        tl = (tph.left or 0) / 914400.0
+        tw = (tph.width or 0) / 914400.0
+        if tl + tw > w_in - 0.15 * sx:
+            if tl > w_in * 0.55:
+                # Shift left so title has readable room inside slide (e.g. SHZU Title 1 at x=9.30!)
+                new_w = min(tw, w_in * 0.55)
+                new_l = max(0.5 * sx, w_in - 0.45 * sx - new_w)
+                try:
+                    tph.left = Inches(new_l)
+                    tph.width = Inches(new_w)
+                except Exception:
+                    pass
+            else:
+                try:
+                    tph.width = Inches(max(2.0 * sx, w_in - 0.35 * sx - tl))
+                except Exception:
+                    pass
+
+    def _layout_chrome_margins(sl: Any) -> tuple[float, float, float]:
+        """Return (banner_bottom, left_sidebar_right, top_right_logo_left) from slide_layout & slide_master."""
+        bb = 0.0
+        left_sb = 0.0
+        right_logo = w_in - 0.65 * sx
+        try:
+            for container in (sl.slide_layout.shapes, sl.slide_layout.slide_master.shapes):
+                for lsh in container:
+                    if getattr(lsh, "is_placeholder", False):
+                        continue
+                    ll = (lsh.left or 0) / 914400.0
+                    lt = (lsh.top or 0) / 914400.0
+                    lw = (lsh.width or 0) / 914400.0
+                    lh = (lsh.height or 0) / 914400.0
+                    if lw > w_in * 0.78 and lh > h_in * 0.65:
+                        continue
+                    # Top full/wide header banner
+                    if lt < 0.45 * sy and 0.35 * sy < lh < 2.2 * sy and lw > w_in * 0.45:
+                        bb = max(bb, lt + lh)
+                    # Left vertical decorative panel (e.g. SJTU `1_目录-1` left panel 0..3.56 in)
+                    if ll < 0.25 * sx and 0.6 * sx < lw < 4.5 * sx and lh > 4.8 * sy:
+                        left_sb = max(left_sb, ll + lw)
+                    # Top-right localized logo (e.g. NEU `图片 8` at x=12.09)
+                    if lt < 1.2 * sy and lh < 1.5 * sy and ll > w_in * 0.60 and lw < w_in * 0.38:
+                        right_logo = min(right_logo, ll)
+        except Exception:
+            pass
+        return bb, left_sb, right_logo
 
     # 2. TOC
     if role == "toc" and "toc" in layout_map:
@@ -1106,11 +1258,11 @@ def _render_slide_master_layout(
         title_ph, bodies = _split_title_and_body_placeholders(slide, w_in, h_in)
         used = set()
         if title_ph is not None:
+            _clamp_title_ph_in_slide(title_ph)
             title_ph.text = slide_ir.get("title") or "目录"
             used.add(title_ph.placeholder_format.idx)
         toc_raw = slide_ir.get("toc_items", [])
         if len(bodies) >= 3:
-            # Multi-slot agenda layout (e.g. HDU `Agenda` with 5 separate BODY placeholders for items 1..5)
             slot_bodies = sorted(bodies, key=lambda p: (p.top or 0, p.left or 0))
             for i, it in enumerate(toc_raw[: len(slot_bodies)]):
                 slot_bodies[i].text = _clean_md_inline(it.get("title", ""))
@@ -1122,6 +1274,25 @@ def _render_slide_master_layout(
             ]
             _fill_native_placeholder(bodies[0].text_frame, toc_items)
             used.add(bodies[0].placeholder_format.idx)
+        else:
+            # TOC layout has NO body placeholder (e.g. SJTU `1_目录-1`, NEU `目录`, BJUT, BUPT, BFSU, FZU):
+            banner_bot, left_sb, right_logo = _layout_chrome_margins(slide)
+            t_bot = ((title_ph.top or 0) + (title_ph.height or 0)) / 914400.0 if title_ph is not None else 0.0
+            left_x = max(0.85 * sx, left_sb + 0.45 * sx)
+            top_y = max(1.30 * sy, banner_bot + 0.22 * sy, t_bot + 0.22 * sy)
+            if title_ph is None:
+                t_w = max(3.5 * sx, right_logo - left_x - 0.25 * sx)
+                _add_textbox(slide, left_x, max(0.42 * sy, top_y - 0.72 * sy), t_w, 0.56 * sy, slide_ir.get("title") or "目录", theme["typography"]["pptx_heading_font"], max(16.0, 24.0 * scale), theme["colors"]["primary"], bold=True)
+            _populate_plain_body(
+                slide,
+                slide_ir,
+                idx,
+                theme,
+                ir_dir,
+                cache_dir,
+                (left_x, top_y, max(3.5 * sx, w_in - left_x - 0.75 * sx), max(1.8 * sy, h_in - top_y - 0.75 * sy)),
+                scale=scale,
+            )
         _remove_unused_placeholders(slide, used)
         return slide
 
@@ -1130,21 +1301,32 @@ def _render_slide_master_layout(
         slide = prs.slides.add_slide(pick("section"))
         title_ph, bodies = _split_title_and_body_placeholders(slide, w_in, h_in)
         used = set()
+        sec_title = slide_ir.get("title", "")
+        sec_sub = slide_ir.get("subtitle", "")
         if title_ph is not None:
-            title_ph.text = slide_ir.get("title", "")
+            _clamp_title_ph_in_slide(title_ph)
+            _set_ph_text_fit(title_ph, sec_title, default_pt=max(22.0, 34.0 * scale), min_pt=max(16.0, 18.0 * scale))
             used.add(title_ph.placeholder_format.idx)
-        if bodies and slide_ir.get("subtitle"):
-            bodies[0].text = slide_ir["subtitle"]
+            if bodies and sec_sub:
+                _set_ph_text_fit(bodies[0], sec_sub, default_pt=max(13.0, 18.0 * scale), min_pt=max(10.5, 11.5 * scale))
+                used.add(bodies[0].placeholder_format.idx)
+        elif bodies:
+            _set_ph_text_fit(bodies[0], [p for p in [sec_title, sec_sub] if p], default_pt=max(20.0, 30.0 * scale), min_pt=max(14.0, 16.0 * scale))
             used.add(bodies[0].placeholder_format.idx)
+        else:
+            _add_textbox(slide, 0.9 * sx, 2.7 * sy, w_in - 1.8 * sx, 1.1 * sy, sec_title, theme["typography"]["pptx_heading_font"], max(20.0, 32.0 * scale), theme["colors"]["primary"], bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+            if sec_sub:
+                _add_textbox(slide, 0.9 * sx, 3.95 * sy, w_in - 1.8 * sx, 0.65 * sy, sec_sub, theme["typography"]["pptx_body_font"], max(12.0, 16.5 * scale), "#555555", align=PP_ALIGN.CENTER)
         _remove_unused_placeholders(slide, used)
         return slide
 
-    # 4. Content / Cards / Timeline / References -> native content placeholder
+    # 4. Content / Cards / Timeline / References -> native content placeholder (with plain-body fallback if layout lacks a body slot!)
     if role in ("content", "cards", "timeline", "references"):
         slide = prs.slides.add_slide(pick("content"))
         title_ph, bodies = _split_title_and_body_placeholders(slide, w_in, h_in)
         used = set()
         if title_ph is not None:
+            _clamp_title_ph_in_slide(title_ph)
             title_ph.text = slide_ir.get("title", "")
             used.add(title_ph.placeholder_format.idx)
         if bodies:
@@ -1177,7 +1359,30 @@ def _render_slide_master_layout(
                 items = [re.sub(r"^\s*\[\d+\]\s*", "", str(r)) for r in slide_ir.get("references", [])]
                 _fill_native_placeholder(body_ph.text_frame, [f"[{i}] {t}" for i, t in enumerate(items, start=1)])
             used.add(body_ph.placeholder_format.idx)
+            _remove_unused_placeholders(slide, used)
+            return slide
+        # Layout had NO usable body placeholder (e.g. MUC/NEU/BJFU/CUC/HAINANU): populate clean body instead of blank slide!
+        banner_bot, left_sb, right_logo = _layout_chrome_margins(slide)
+        left_x = max(0.64 * sx, left_sb + 0.35 * sx)
+        t_bot = ((title_ph.top or 0) + (title_ph.height or 0)) / 914400.0 if title_ph is not None else 0.0
+        if title_ph is None:
+            t_y = max(0.32 * sy, banner_bot + 0.12 * sy) if banner_bot > 0 else 0.32 * sy
+            t_w = max(3.5 * sx, right_logo - left_x - 0.25 * sx)
+            t_sz = _fit_font_size_for_box([slide_ir.get("title", "")], max(15.0, 23.0 * scale), t_w * 72.0, 0.60 * sy * 72.0, min_pt=12.0, max_lines=1)
+            _add_textbox(slide, left_x, t_y, t_w, 0.60 * sy, slide_ir.get("title", ""), theme["typography"]["pptx_heading_font"], t_sz, theme["colors"]["primary"], bold=True)
+            t_bot = t_y + 0.60 * sy
+        top_y = max(1.18 * sy, banner_bot + 0.16 * sy, t_bot + 0.18 * sy)
         _remove_unused_placeholders(slide, used)
+        _populate_plain_body(
+            slide,
+            slide_ir,
+            idx,
+            theme,
+            ir_dir,
+            cache_dir,
+            (left_x, top_y, max(3.5 * sx, w_in - left_x - 0.64 * sx), max(1.5 * sy, h_in - top_y - 0.68 * sy)),
+            scale=scale,
+        )
         return slide
 
     def _is_real_col_slot(p: Any) -> bool:
@@ -1315,33 +1520,31 @@ def _render_slide_master_layout(
     title_ph, bodies = _split_title_and_body_placeholders(slide, w_in, h_in)
     used = set()
     bottom_guard = 0.68 * sy
-    # Check layout/master top header banner height (e.g. UM blue top banner extends slightly below title_ph!)
-    banner_bottom = 0.0
-    try:
-        for container in (slide.slide_layout.shapes, slide.slide_layout.slide_master.shapes):
-            for lsh in container:
-                if getattr(lsh, "is_placeholder", False):
-                    continue
-                lt = (lsh.top or 0) / 914400.0
-                lw = (lsh.width or 0) / 914400.0
-                lh = (lsh.height or 0) / 914400.0
-                if lt < 0.45 * sy and 0.35 * sy < lh < 2.2 * sy and lw > w_in * 0.45:
-                    banner_bottom = max(banner_bottom, lt + lh)
-    except Exception:
-        pass
+    banner_bottom, left_sb, _ = _layout_chrome_margins(slide)
     min_top_y = max(1.12 * sy, banner_bottom + 0.16 * sy)
-    body_box = (0.64 * sx, max(1.32 * sy, min_top_y), w_in - 1.28 * sx, max(1.5 * sy, h_in - max(1.32 * sy, min_top_y) - bottom_guard))
+    left_x = max(0.64 * sx, left_sb + 0.35 * sx)
+    body_box = (left_x, max(1.32 * sy, min_top_y), w_in - left_x - 0.64 * sx, max(1.5 * sy, h_in - max(1.32 * sy, min_top_y) - bottom_guard))
+    t_bottom = 0.0
     if title_ph is not None:
-        title_ph.text = slide_ir.get("title", "")
+        _clamp_title_ph_in_slide(title_ph)
+        # Shrink long titles on Step 7 slides (e.g. NBU 10x5.62 Slide 8) so wrapped titles never graze body content!
+        _set_ph_text_fit(
+            title_ph,
+            slide_ir.get("title", ""),
+            default_pt=max(16.0, 26.0 * scale),
+            min_pt=max(12.0, 15.0 * scale),
+        )
         used.add(title_ph.placeholder_format.idx)
         t_bottom = ((title_ph.top or 0) + (title_ph.height or 0)) / 914400.0
-        top_y = max(min_top_y, t_bottom + 0.18 * sy)
+        # If title is long and still likely wraps onto 2 lines inside a narrow 1-line placeholder, add small vertical buffer
+        extra_wrap_pad = 0.22 * sy if len(slide_ir.get("title", "")) > 18 and ((title_ph.height or 0) / 914400.0) < 0.85 * sy else 0.0
+        top_y = max(min_top_y, t_bottom + 0.18 * sy + extra_wrap_pad)
         avail_h = max(1.4 * sy, h_in - top_y - bottom_guard)
-        body_box = (0.64 * sx, top_y, w_in - 1.28 * sx, avail_h)
+        body_box = (left_x, top_y, w_in - left_x - 0.64 * sx, avail_h)
     if bodies:
         b0 = bodies[0]
-        b_left = max(0.35 * sx, (b0.left or 0) / 914400.0)
-        b_top = max(min_top_y, (b0.top or 0) / 914400.0)
+        b_left = max(0.35 * sx, left_sb + 0.25 * sx, (b0.left or 0) / 914400.0)
+        b_top = max(min_top_y, t_bottom + 0.18 * sy + (0.22 * sy if title_ph is not None and len(slide_ir.get("title", "")) > 18 and ((title_ph.height or 0) / 914400.0) < 0.85 * sy else 0.0), (b0.top or 0) / 914400.0)
         b_w = min(w_in - b_left - 0.35 * sx, (b0.width or 0) / 914400.0)
         b_h = min((b0.height or 0) / 914400.0, max(1.4 * sy, h_in - b_top - bottom_guard))
         if b_w > 2.2 * sx and b_h > 1.4 * sy:
@@ -1411,7 +1614,7 @@ def _iter_all_shapes(shapes: Any) -> list[Any]:
     out: list[Any] = []
     for sh in shapes:
         out.append(sh)
-        if sh.shape_type == MSO_SHAPE_TYPE.GROUP:
+        if _safe_shape_type(sh) == MSO_SHAPE_TYPE.GROUP:
             try:
                 out.extend(_iter_all_shapes(sh.shapes))
             except Exception:
@@ -1551,7 +1754,7 @@ def _is_decorative_text_shape(sh: Any, sw_in: float, sh_in: float, txt: str, w_i
         return True
     sy = h_in / 7.5
     sx = w_in / 13.333
-    if sh.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE:
+    if _safe_shape_type(sh) == MSO_SHAPE_TYPE.AUTO_SHAPE:
         if sh_in > 3.0 * sy or (sw_in > 6.0 * sx and sh_in > 2.5 * sy):
             return True
     if len(compact) == 1 and compact.isascii() and compact.isalpha():
@@ -1621,21 +1824,49 @@ def _fill_cloned_cover(
     advisor_done = False
     date_done = False
 
-    def _safe_widen_cover_box(sh: Any, bx: float, bw: float, target_w_in: float) -> float:
-        tw = min(target_w_in, w_in - 0.9 * sx)
+    # Detect if a large right-side visual photo/shape occupies the right half (e.g. HUST Slide 1),
+    # so widening a left-half cover title box never crosses over into the right-side photo!
+    right_half_wall = w_in - 0.45 * sx
+    for sh, (bx, by, bw, bh), _, _ in _iter_shapes_with_boxes(slide.shapes):
+        if _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE and bx > w_in * 0.42 and bw > w_in * 0.28 and bh > h_in * 0.45:
+            right_half_wall = min(right_half_wall, bx - 0.20 * sx)
+
+    def _safe_widen_cover_box(sh: Any, bx: float, bw: float, target_w_in: float, cur_sx: float = 1.0) -> float:
+        if abs(cur_sx - 1.0) > 0.02:
+            return bw
+        max_right = right_half_wall if (bx + bw) <= (right_half_wall + 0.35 * sx) else (w_in - 0.45 * sx)
+        avail_span = max(bw, max_right - 0.45 * sx)
+        tw = min(target_w_in, avail_span)
         if bw < tw:
             delta = tw - bw
-            new_l = max(0.45 * sx, min(bx - delta / 2.0, w_in - 0.45 * sx - tw))
+            new_l = max(0.45 * sx, min(bx - delta / 2.0, max_right - tw))
             sh.left = Inches(new_l)
             sh.width = Inches(tw)
             return tw
         return bw
 
-    for sh, (bx, by, bw, bh), _, _ in _iter_shapes_with_boxes(slide.shapes):
+    def _clamp_box_in_slide(sh: Any, bx: float, bw: float, cur_sx: float = 1.0) -> float:
+        """Clamp overly-wide template textboxes (e.g. Xidian 22.79 in, FZU 7.64 in at x=6.81) inside slide width."""
+        if cur_sx < 0.05 or bx >= w_in - 0.5 * sx:
+            return bw
+        max_w = max(1.2 * sx, (w_in - 0.35 * sx) - max(bx, 0.35 * sx))
+        if (bx + bw) > (w_in - 0.20 * sx) and bw > max_w:
+            try:
+                sh.width = int(round((max_w * 914400.0) / cur_sx))
+                return max_w
+            except Exception:
+                pass
+        return bw
+
+    sample_junk_pat = re.compile(r"lorem\s+ipsum|输入文本|请输入文本|商业计划书|参考左侧", re.IGNORECASE)
+
+    for sh, (bx, by, bw, bh), cur_sx, _ in _iter_shapes_with_boxes(slide.shapes):
         if not sh.has_text_frame:
             continue
         txt = sh.text_frame.text.strip()
         if not txt:
+            continue
+        if _is_off_canvas(bx, by, bw, bh, w_in, h_in, sh.name):
             continue
         if _is_vertical_brand_label(sh) or "designed by" in txt.lower():
             continue
@@ -1643,8 +1874,13 @@ def _fill_cloned_cover(
             _replace_text_preserve_style(sh, "1")
             continue
 
+        bw = _clamp_box_in_slide(sh, bx, bw, cur_sx)
         box_w_pt = bw * 72.0
         box_h_pt = bh * 72.0
+
+        if sample_junk_pat.search(txt):
+            _replace_text_preserve_style(sh, "")
+            continue
 
         # Multi-line combined info box (e.g. PKU/CQU cover: 汇报人 + 院系/导师/日期)
         if "汇报人" in txt and ("院系" in txt or "导师" in txt or "日期" in txt or "日    期" in txt or "\n" in txt):
@@ -1663,12 +1899,21 @@ def _fill_cloned_cover(
 
         if not title_done and (
             "主标题" in txt
+            or "作品名称" in txt
+            or "论文题目" in txt
+            or "演示稿主题" in txt
+            or "通用模板" in txt
+            or "请在此位置添加" in txt
             or (sh.name == "文本框 11" and not re.search(r"names|department|20\d\d|date|author", txt, re.IGNORECASE))
             or txt.strip().lower() in ("title", "presentation title", "click to add title")
             or txt.strip().lower().startswith("presentation title")
         ):
             _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=16.0)
             title_done = True
+            continue
+        if re.search(r"xxx学院|xxx专业|general\s+reporting|ppt\s+defense\s+template", txt, re.IGNORECASE):
+            _replace_text_preserve_style(sh, subtitle if not sub_done else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5)
+            sub_done = True
             continue
         if not sub_done and (
             "副标题" in txt
@@ -1680,8 +1925,9 @@ def _fill_cloned_cover(
             _replace_text_preserve_style(sh, sub_str, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=11.0)
             sub_done = True
             continue
-        if "汇报人" in txt:
-            _replace_text_preserve_style(sh, f"汇报人：{author}" if author else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5)
+        if "汇报人" in txt or "答辩人" in txt:
+            lbl = "答辩人" if "答辩人" in txt else "汇报人"
+            _replace_text_preserve_style(sh, f"{lbl}：{author}" if author else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5)
             author_done = True
             continue
         # English multi-line presenter/date/department cover boxes (e.g. CUHK `Names\nOctober 30, 2024\nDepartment...`, PolyU `Name   Student ID`)
@@ -1712,7 +1958,7 @@ def _fill_cloned_cover(
             )
             advisor_done = True
             continue
-        if ("年" in txt and "月" in txt) or "时间" in txt or "日期" in txt or re.search(r"202[0-9xX]", txt):
+        if (("年" in txt and "月" in txt) or "时间" in txt or "日期" in txt or re.search(r"202[0-9xX]", txt)) and len(txt) < 30 and not any(k in txt for k in ("主题", "标题", "论文", "设计", "研究")):
             _replace_text_preserve_style(
                 sh,
                 f"时间：{date}" if "时间" in txt else (f"日期：{date}" if "日期" in txt else date),
@@ -1731,7 +1977,7 @@ def _fill_cloned_cover(
             )
         ):
             if bw < 9.5 * sx and len(title) > 12:
-                bw = _safe_widen_cover_box(sh, bx, bw, 10.8 * sx)
+                bw = _safe_widen_cover_box(sh, bx, bw, 10.8 * sx, cur_sx)
                 box_w_pt = bw * 72.0
             _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt, fit_height_pt=max(box_h_pt, 1.3 * sy * 72.0), min_sz_pt=16.0)
             title_done = True
@@ -1751,16 +1997,16 @@ def _fill_cloned_cover(
                 _replace_text_preserve_style(sh, "")
             continue
 
-        candidates.append((sh, (bx, by, bw, bh)))
+        candidates.append((sh, (bx, by, bw, bh), cur_sx))
 
     # Generic fallback for remaining cover title / subtitle boxes (PKU, ZJU, FDU, CQU, or any BYOT school!)
     candidates.sort(key=lambda item: (-_get_shape_font_sz(item[0]), item[1][1]))
-    for sh, (bx, by, bw, bh) in candidates:
+    for sh, (bx, by, bw, bh), cur_sx in candidates:
         box_w_pt = bw * 72.0
         box_h_pt = bh * 72.0
         if not title_done:
             if bw < 10.8 * sx and len(title) > 14:
-                bw = _safe_widen_cover_box(sh, bx, bw, 11.2 * sx)
+                bw = _safe_widen_cover_box(sh, bx, bw, 11.2 * sx, cur_sx)
                 box_w_pt = bw * 72.0
             _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=16.0)
             title_done = True
@@ -1768,22 +2014,39 @@ def _fill_cloned_cover(
             _replace_text_preserve_style(sh, subtitle, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=11.0)
             sub_done = True
 
+    # Safety net: if cloned cover slide had ZERO text boxes (e.g. XJTU/HFUT background-image-only Slide 0),
+    # synthesize crisp centered cover title + author/date so Slide 1 is NEVER empty!
+    if not title_done:
+        scale = max(0.45, min(2.25, min(sx, sy)))
+        t_sz = _fit_font_size_for_box([title], max(20.0, 32.0 * scale), (w_in - 1.6 * sx) * 72.0, 1.5 * sy * 72.0, min_pt=16.0)
+        _add_textbox(slide, 0.8 * sx, 2.2 * sy, w_in - 1.6 * sx, 1.5 * sy, title, "Microsoft YaHei", t_sz, "#1A1A1A", bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        author_line = author + (f"（指导教师：{advisor}）" if advisor else "")
+        meta_line = " · ".join(p for p in [affiliation, date] if p)
+        info_lines = "\n".join(p for p in [subtitle, author_line, meta_line] if p)
+        if info_lines:
+            _add_textbox(slide, 1.0 * sx, 4.1 * sy, w_in - 2.0 * sx, 1.4 * sy, info_lines, "Microsoft YaHei", max(11.0, 15.0 * scale), "#333333", align=PP_ALIGN.CENTER)
+
 
 def _fill_cloned_toc(
     slide: Any,
     slide_ir: dict[str, Any],
     w_in: float = 13.333,
     h_in: float = 7.5,
-) -> None:
+) -> bool:
+    """Populate a cloned TOC prototype slide in-place with collision-aware box sizing.
+    Returns True if >= min(3, len(items)) TOC slots were filled, else False so caller can
+    fall back cleanly to a content chrome slide rather than dropping TOC items."""
     items = slide_ir.get("toc_items", [])
     all_entries = _iter_shapes_with_boxes(slide.shapes)
     all_text = " ".join(sh.text_frame.text for sh, _, _, _ in all_entries if sh.has_text_frame)
     sx = w_in / 13.333
+    sy = h_in / 7.5
 
     # Case A: USTC-style PART 1..5 + 章节一..五
     if "章节一" in all_text or "PART 1" in all_text:
         slot_markers = ("章节一", "章节二", "章节三", "章节四", "章节五")
         part_markers = ("PART 1", "PART 2", "PART 3", "PART 4", "PART 5")
+        filled = 0
         for sh in list(slide.shapes):
             joined = " ".join(s.text_frame.text.strip() for s in _iter_all_shapes([sh]) if s.has_text_frame)
             matched_slot = None
@@ -1807,28 +2070,35 @@ def _fill_cloned_toc(
                             fit_height_pt=sbh * 72.0,
                             min_sz_pt=12.0,
                         )
-        return
+                        filled += 1
+        return filled >= min(3, len(items))
 
-    # Case B: Generic TOC slide (e.g. ZJU Slide 2, FDU Slide 2, WHU Slide 2, CQU Slide 2, or BYOT!)
+    # Case B: Generic TOC slide (e.g. ZJU, FDU, WHU, CQU, or any BYOT university TOC!)
     desc_entries: list[tuple[Any, tuple[float, float, float, float], float, float]] = []
     item_entries: list[tuple[Any, tuple[float, float, float, float], float, float]] = []
+    # Track ALL visible text/badge boxes on the slide as collision obstacles!
+    obstacle_boxes: list[tuple[Any, tuple[float, float, float, float]]] = []
+
     for sh, (bx, by, bw, bh), cur_sx, cur_sy in all_entries:
         if not sh.has_text_frame:
             continue
         t = sh.text_frame.text.strip()
         if not t:
             continue
+        if _is_off_canvas(bx, by, bw, bh, w_in, h_in, sh.name):
+            continue
         compact = re.sub(r"\s+", "", t).lower()
-        if compact in ("目录", "contents", "outline", "content") or re.fullmatch(r"0?[1-9]", compact):
+        if not _is_decorative_text_shape(sh, bw, bh, t, w_in, h_in):
+            obstacle_boxes.append((sh, (bx, by, bw, bh)))
+        if compact in ("目录", "contents", "outline", "content", "context") or re.fullmatch(r"0?[1-9]", compact):
             continue
         if _is_slide_number_shape(sh) or _is_vertical_brand_label(sh):
             continue
         if _is_decorative_text_shape(sh, bw, bh, t, w_in, h_in):
-            # Clear stray typo text like CQU's `Parallelogram 9` `'v'` without turning it into a TOC slot
-            if sh.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE and len(compact) == 1 and compact.isalpha():
+            if _safe_shape_type(sh) == MSO_SHAPE_TYPE.AUTO_SHAPE and len(compact) == 1 and compact.isalpha():
                 _replace_text_preserve_style(sh, "")
             continue
-        if any(k in t for k in ("点击此处添加", "单击此处添加", "click to add", "在此输入")):
+        if any(k in t for k in ("点击此处添加", "单击此处添加", "click to add", "在此输入", "输入文本", "lorem ipsum")):
             desc_entries.append((sh, (bx, by, bw, bh), cur_sx, cur_sy))
         else:
             item_entries.append((sh, (bx, by, bw, bh), cur_sx, cur_sy))
@@ -1841,70 +2111,137 @@ def _fill_cloned_toc(
         if not desc_entries:
             desc_entries = ascii_entries
 
+    if len(item_entries) < min(3, len(items)):
+        return False
+
     # Sort by TRUE slide-space Y then X!
     item_entries.sort(key=lambda e: (round(e[1][1], 2), round(e[1][0], 2)))
     desc_entries.sort(key=lambda e: (round(e[1][1], 2), round(e[1][0], 2)))
 
-    # Compute row vertical spacing so tall wrapped text NEVER touches the next TOC row
     row_gaps = [
         item_entries[i + 1][1][1] - item_entries[i][1][1]
         for i in range(len(item_entries) - 1)
-        if item_entries[i + 1][1][1] - item_entries[i][1][1] > 0.35
+        if item_entries[i + 1][1][1] - item_entries[i][1][1] > 0.35 * sy
     ]
-    typical_row_gap = min(row_gaps) if row_gaps else 1.2
+    typical_row_gap = min(row_gaps) if row_gaps else 1.2 * sy
 
-    for i, (sh, (bx, by, bw, bh), cur_sx, _) in enumerate(item_entries):
+    def _collision_safe_widen(sh: Any, bx: float, by: float, bw: float, bh: float, cur_sx: float, want_w: float) -> float:
+        """Expand a narrow TOC box ONLY into verified obstacle-free space (rightward or leftward),
+        never overlapping number badges ('01'..'04'), sibling TOC items, or slide edges."""
+        # Never mutate coordinates inside scaled/rotated/flipped GROUP coordinate systems (e.g. CSU/GDUT!)
+        if cur_sx < 0.05 or (abs(cur_sx - 1.0) > 0.02 and (bx < 0.5 * sx or bx + bw > w_in - 0.5 * sx)):
+            return bw
+        # First clamp overly-wide boxes that already extend past the right edge of the slide
+        if (bx + bw) > (w_in - 0.25 * sx):
+            clamped_w = max(1.0 * sx, (w_in - 0.35 * sx) - bx)
+            if clamped_w < bw:
+                try:
+                    sh.width = int(round((clamped_w * 914400.0) / cur_sx))
+                    bw = clamped_w
+                except Exception:
+                    pass
+            return bw
+        if bw >= want_w:
+            return bw
+        my_yc = by + bh / 2.0
+        left_wall = 0.45 * sx
+        right_wall = w_in - 0.45 * sx
+        for osh, (ox, oy, ow, oh) in obstacle_boxes:
+            if osh is sh:
+                continue
+            # Check vertical overlap on the same row band (generous tolerance catches staggered circles like YNU 02/04!)
+            if abs((oy + oh / 2.0) - my_yc) < max(bh, oh, 0.85 * sy) * 0.95:
+                if (ox + ow) <= bx + 0.12 * sx:
+                    left_wall = max(left_wall, ox + ow + 0.16 * sx)
+                elif ox >= (bx + bw) - 0.12 * sx:
+                    right_wall = min(right_wall, ox - 0.16 * sx)
+                else:
+                    return bw
+        free_left = max(0.0, bx - left_wall)
+        free_right = max(0.0, right_wall - (bx + bw))
+        need = want_w - bw
+        # Check paragraph alignment to prefer natural expansion direction
+        is_right_aligned = False
+        try:
+            al = sh.text_frame.paragraphs[0].alignment
+            is_right_aligned = (al == PP_ALIGN.RIGHT)
+        except Exception:
+            pass
+        if is_right_aligned and free_left >= 0.30 * sx:
+            add_l = min(need, free_left)
+            new_bx = bx - add_l
+            new_bw = bw + add_l
+            try:
+                sh.left = int(round((sh.left or 0) - (add_l * 914400.0) / cur_sx))
+                sh.width = int(round((sh.width or 0) + (add_l * 914400.0) / cur_sx))
+                obstacle_boxes.append((sh, (new_bx, by, new_bw, bh)))
+                return new_bw
+            except Exception:
+                return bw
+        elif free_right >= 0.30 * sx and (free_right >= free_left or not is_right_aligned):
+            add_r = min(need, free_right)
+            new_bw = bw + add_r
+            try:
+                sh.width = int(round((sh.width or 0) + (add_r * 914400.0) / cur_sx))
+                obstacle_boxes.append((sh, (bx, by, new_bw, bh)))
+                return new_bw
+            except Exception:
+                return bw
+        elif free_left >= 0.35 * sx:
+            add_l = min(need, free_left)
+            new_bx = bx - add_l
+            new_bw = bw + add_l
+            try:
+                sh.left = int(round((sh.left or 0) - (add_l * 914400.0) / cur_sx))
+                sh.width = int(round((sh.width or 0) + (add_l * 914400.0) / cur_sx))
+                obstacle_boxes.append((sh, (new_bx, by, new_bw, bh)))
+                return new_bw
+            except Exception:
+                return bw
+        return bw
+
+    for i, (sh, (bx, by, bw, bh), cur_sx, cur_sy) in enumerate(item_entries):
         if i < len(items):
-            # If a narrow TOC label sits to the left of diagonal/stepped numbers with wide empty left margin
-            # (e.g. CQU `文本框 21..24` w=1.5 in at x=2.2..3.3 in), expand leftward cleanly keeping right edge fixed!
-            eff_w = bw
             title_txt = items[i].get("title", "")
-            if bw < 2.6 * sx and bx > 1.5 * sx and len(title_txt) > 5 and cur_sx > 0:
-                target_w = min(3.4 * sx, (bx + bw) - 0.45 * sx)
-                if target_w > bw + 0.25 * sx:
-                    delta_slide_emu = (target_w - bw) * 914400.0
-                    delta_local_emu = delta_slide_emu / cur_sx
-                    try:
-                        sh.left = int(round((sh.left or 0) - delta_local_emu))
-                        sh.width = int(round((sh.width or 0) + delta_local_emu))
-                        eff_w = target_w
-                    except Exception:
-                        pass
-            max_h_in = min(bh if bh > 0.35 else typical_row_gap * 0.72, typical_row_gap * 0.72)
+            eff_w = _collision_safe_widen(sh, bx, by, bw, bh, cur_sx, want_w=3.4 * sx) if len(title_txt) > 5 else bw
+            # If a matching subtitle box sits slightly inside this title box's bottom padding (e.g. NWAFU/USTB/SWJTU),
+            # trim height cleanly to avoid vertical box overlap!
+            eff_h = bh
+            if i < len(desc_entries):
+                _, (dbx, dby, dbw, _), _, _ = desc_entries[i]
+                if abs(dbx - bx) < 1.2 * sx and by < dby < (by + bh) and (dby - by) >= 0.24 * sy:
+                    eff_h = dby - by - 0.02 * sy
+                    if cur_sy > 0.05:
+                        try:
+                            sh.height = int(round((eff_h * 914400.0) / cur_sy))
+                        except Exception:
+                            pass
+            max_h_in = min(eff_h if eff_h > 0.25 * sy else typical_row_gap * 0.72, typical_row_gap * 0.72)
             _replace_text_preserve_style(
                 sh,
                 title_txt,
                 fit_width_pt=eff_w * 72.0,
                 fit_height_pt=max_h_in * 72.0,
-                min_sz_pt=12.0,
-                max_lines=2 if max_h_in >= 0.75 else 1,
+                min_sz_pt=10.5,
+                max_lines=2 if max_h_in >= 0.72 * sy else 1,
             )
         else:
             _replace_text_preserve_style(sh, "")
 
     for i, (sh, (bx, by, bw, bh), cur_sx, _) in enumerate(desc_entries):
         if i < len(items) and items[i].get("desc"):
-            eff_w = bw
-            if bw < 2.8 * sx and bx > 1.2 * sx and cur_sx > 0:
-                target_w = min(3.4 * sx, (bx + bw) - 0.45 * sx)
-                if target_w > bw + 0.20 * sx:
-                    delta_local_emu = ((target_w - bw) * 914400.0) / cur_sx
-                    try:
-                        sh.left = int(round((sh.left or 0) - delta_local_emu))
-                        sh.width = int(round((sh.width or 0) + delta_local_emu))
-                        eff_w = target_w
-                    except Exception:
-                        pass
+            eff_w = _collision_safe_widen(sh, bx, by, bw, bh, cur_sx, want_w=3.4 * sx)
             _replace_text_preserve_style(
                 sh,
                 items[i].get("desc", ""),
                 fit_width_pt=eff_w * 72.0,
-                fit_height_pt=max(0.28, bh) * 72.0,
-                min_sz_pt=9.5,
+                fit_height_pt=max(0.28 * sy, bh) * 72.0,
+                min_sz_pt=9.0,
                 max_lines=1,
             )
         else:
             _replace_text_preserve_style(sh, "")
+    return True
 
 
 def _fill_cloned_section(
@@ -1923,11 +2260,11 @@ def _fill_cloned_section(
         if not sh.has_text_frame:
             continue
         txt = sh.text_frame.text.strip()
-        if not txt or _is_vertical_brand_label(sh) or _is_slide_number_shape(sh):
+        if not txt or _is_off_canvas(bx, by, bw, bh, w_in, h_in, sh.name) or _is_vertical_brand_label(sh) or _is_slide_number_shape(sh):
             continue
         compact = re.sub(r"\s+", "", txt)
         if _is_decorative_text_shape(sh, bw, bh, txt, w_in, h_in):
-            if sh.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE and len(compact) == 1 and compact.isalpha():
+            if _safe_shape_type(sh) == MSO_SHAPE_TYPE.AUTO_SHAPE and len(compact) == 1 and compact.isalpha():
                 _replace_text_preserve_style(sh, "")
             continue
         if txt.upper().startswith("PART"):
@@ -1938,8 +2275,12 @@ def _fill_cloned_section(
             title_candidates.append((sh, (bx, by, bw, bh)))
 
     if not title_candidates:
+        # Cloned section prototype had ZERO textboxes (e.g. BUPT Slide 5 art-only divider) -> add clean centered title!
+        scale = max(0.45, min(2.25, min(sx, sy)))
+        _add_textbox(slide, 0.9 * sx, 2.7 * sy, w_in - 1.8 * sx, 1.1 * sy, title, "Microsoft YaHei", max(20.0, 32.0 * scale), "#1A1A1A", bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        if slide_ir.get("subtitle"):
+            _add_textbox(slide, 0.9 * sx, 3.95 * sy, w_in - 1.8 * sx, 0.65 * sy, slide_ir["subtitle"], "Microsoft YaHei", max(12.0, 16.5 * scale), "#555555", align=PP_ALIGN.CENTER)
         return
-    # Fill the primary section title box (largest font / first candidate); clear secondary sample text if present
     title_candidates.sort(key=lambda item: (-_get_shape_font_sz(item[0]), item[1][1]))
     sh, (bx, by, bw, bh) = title_candidates[0]
     center_x = bx + bw / 2.0
@@ -1949,12 +2290,9 @@ def _fill_cloned_section(
     is_ribbon_title = bh < 0.85 * sy and bx > w_in * 0.55
     if bw < 6.0 * sx and len(title) > 5:
         if is_centered:
-            # Centered narrow box (e.g. FDU Slide 3 `w=2.76 in`): widen symmetrically, strictly clamped inside slide
             new_w = min(8.8 * sx, w_in - 1.2 * sx)
             new_l = max(0.6 * sx, min(center_x - new_w / 2.0, w_in - 0.6 * sx - new_w))
         elif is_ribbon_title:
-            # Right-hand single-line colored ribbon (e.g. CQU Slide 2 red bar `x=6.6..12.7, h=1.08`):
-            # keep height inside ribbon and widen cleanly across the ribbon so text stays crisp 1-line white!
             new_l = max(w_in * 0.62, bx - 1.3 * sx)
             new_w = max(bw, (w_in - 0.45 * sx) - new_l)
         elif bx > w_in * 0.55:
@@ -1979,11 +2317,14 @@ def _fill_cloned_section(
         min_sz_pt=14.0 if is_ribbon_title else 16.0,
         max_lines=1 if is_ribbon_title else 2,
     )
-    # Optional subtitle slot if template had a 2nd text box
     if len(title_candidates) > 1:
         sub_txt = slide_ir.get("subtitle", "")
-        sub_sh, (_, _, sbw, sbh) = title_candidates[1]
-        _replace_text_preserve_style(sub_sh, sub_txt, fit_width_pt=sbw * 72.0, fit_height_pt=sbh * 72.0, min_sz_pt=11.0)
+        sub_sh, (sbx, sby, sbw, sbh) = title_candidates[1]
+        # Avoid colliding with expanded primary title (e.g. HUST Slide 3): if overlapping vertically, skip subtitle or clear!
+        if abs((sby + sbh / 2.0) - (by + new_h / 2.0)) < (sbh + new_h) * 0.48 and abs((sbx + sbw / 2.0) - (new_l + new_w / 2.0)) < (sbw + new_w) * 0.48:
+            _replace_text_preserve_style(sub_sh, "")
+        else:
+            _replace_text_preserve_style(sub_sh, sub_txt, fit_width_pt=sbw * 72.0, fit_height_pt=sbh * 72.0, min_sz_pt=11.0)
         for extra_sh, _ in title_candidates[2:]:
             _replace_text_preserve_style(extra_sh, "")
 
@@ -1995,6 +2336,7 @@ def _fill_cloned_closing(
     total: int,
     w_in: float = 13.333,
     h_in: float = 7.5,
+    theme: dict[str, Any] | None = None,
 ) -> None:
     contact = slide_ir.get("contact") or {}
     c_title = slide_ir.get("title") or "感谢各位老师聆听"
@@ -2003,10 +2345,33 @@ def _fill_cloned_closing(
     advisor = meta.get("advisor", "")
     date = meta.get("date", "")
     c_right = "  |  ".join(p for p in [contact.get("email", ""), date] if p) or date
+    sx = w_in / 13.333
+    sy = h_in / 7.5
+    scale = max(0.45, min(2.25, min(sx, sy)))
 
-    all_t = [(sh, box) for sh, box, _, _ in _iter_shapes_with_boxes(slide.shapes) if sh.has_text_frame and sh.text_frame.text.strip()]
+    all_t = [
+        (sh, box)
+        for sh, box, _, _ in _iter_shapes_with_boxes(slide.shapes)
+        if sh.has_text_frame and sh.text_frame.text.strip() and not _is_off_canvas(*box, w_in, h_in, sh.name)
+    ]
+    # If cloned closing slide has ZERO text shapes (e.g. FMMU/SZU/IMU/NEFU/CDUT/GDUT blank or art-only closing slide),
+    # add crisp centered closing text so Slide 12 is never empty!
+    if not all_t:
+        head_font = (theme or {}).get("typography", {}).get("pptx_heading_font", "Microsoft YaHei")
+        body_font = (theme or {}).get("typography", {}).get("pptx_body_font", "Microsoft YaHei")
+        pri = (theme or {}).get("colors", {}).get("primary", "#1B365D")
+        _add_textbox(slide, 1.0 * sx, 2.55 * sy, w_in - 2.0 * sx, 0.95 * sy, c_title, head_font, max(22.0, 34.0 * scale), pri, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        _add_textbox(slide, 1.0 * sx, 3.65 * sy, w_in - 2.0 * sx, 0.55 * sy, c_sub, body_font, max(12.0, 17.0 * scale), "#444444", align=PP_ALIGN.CENTER)
+        c_meta = "  |  ".join(p for p in [author, c_right] if p)
+        if c_meta:
+            _add_textbox(slide, 1.0 * sx, 4.45 * sy, w_in - 2.0 * sx, 0.45 * sy, c_meta, body_font, max(10.5, 13.5 * scale), "#595959", align=PP_ALIGN.CENTER)
+        return
+
+    closing_kw = ("感谢", "谢谢", "指正", "thank", "演讲结束", "汇报完毕", "答辩结束", "q&a", "q & a")
+    sample_junk_pat = re.compile(r"lorem\s+ipsum|输入文本|请输入|商业计划书|项目简介|参考左侧|某某", re.IGNORECASE)
     has_separate_sub = any("指正" in s.text_frame.text and "感谢" not in s.text_frame.text for s, _ in all_t)
     title_done = False
+    title_box_used: tuple[float, float, float, float] | None = None
     remaining: list[tuple[Any, tuple[float, float, float, float]]] = []
 
     for sh, (bx, by, bw, bh) in all_t:
@@ -2016,20 +2381,44 @@ def _fill_cloned_closing(
         if _is_slide_number_shape(sh):
             _replace_text_preserve_style(sh, str(total))
             continue
+        if sample_junk_pat.search(txt):
+            _replace_text_preserve_style(sh, "")
+            continue
+        # Clamp overly-wide boxes cleanly inside slide
+        if bx < 0.0 and (bx + bw) > 1.0:
+            try:
+                sh.left = Inches(0.5 * sx)
+                sh.width = Inches(min(bw, w_in - 1.0 * sx))
+                bx, bw = 0.5 * sx, min(bw, w_in - 1.0 * sx)
+            except Exception:
+                pass
         w_pt = bw * 72.0
         h_pt = bh * 72.0
-        if "感谢" in txt or "谢谢" in txt or "指正" in txt or "thank" in txt.lower() or sh.name in ("文本框 11", "标题 1"):
+        low = txt.lower()
+        if any(k in low or k in txt for k in closing_kw) or sh.name in ("文本框 11", "标题 1"):
             if "指正" in txt and "感谢" not in txt and has_separate_sub:
+                # If subtitle box overlaps the title box above (e.g. HRBEU Slide 12), nudge cleanly below!
+                if title_box_used is not None and by < (title_box_used[1] + title_box_used[3] - 0.05):
+                    new_y = title_box_used[1] + title_box_used[3] + 0.08 * sy
+                    if new_y + bh <= h_in - 0.25 * sy:
+                        try:
+                            sh.top = Inches(new_y)
+                        except Exception:
+                            pass
                 _replace_text_preserve_style(sh, c_sub, fit_width_pt=w_pt, fit_height_pt=h_pt, min_sz_pt=14.0)
-            elif has_separate_sub:
+            elif has_separate_sub and not title_done:
                 _replace_text_preserve_style(sh, c_title, fit_width_pt=w_pt, fit_height_pt=h_pt, min_sz_pt=18.0)
                 title_done = True
-            else:
+                title_box_used = (bx, by, bw, bh)
+            elif not title_done:
                 _replace_text_preserve_style(sh, [c_title, c_sub], fit_width_pt=w_pt, fit_height_pt=h_pt, min_sz_pt=14.0)
                 title_done = True
-        elif "汇报人" in txt:
-            _replace_text_preserve_style(sh, f"汇报人：{author}" if author else "", fit_width_pt=w_pt, fit_height_pt=h_pt, min_sz_pt=10.5)
-        # Check 指导教师/导师 and 时间 BEFORE generic `xxx` catch-all (fixes WHU Slide 12 `指导教师：xxx`!)
+                title_box_used = (bx, by, bw, bh)
+            else:
+                _replace_text_preserve_style(sh, "")
+        elif "汇报人" in txt or "答辩人" in txt:
+            lbl = "答辩人" if "答辩人" in txt else "汇报人"
+            _replace_text_preserve_style(sh, f"{lbl}：{author}" if author else "", fit_width_pt=w_pt, fit_height_pt=h_pt, min_sz_pt=10.5)
         elif "指导教师" in txt or "导师" in txt:
             _replace_text_preserve_style(
                 sh,
@@ -2038,10 +2427,10 @@ def _fill_cloned_closing(
                 fit_height_pt=h_pt,
                 min_sz_pt=10.5,
             )
-        elif "时间" in txt or "日期" in txt or ("年" in txt and "月" in txt):
+        elif "时间" in txt or "日期" in txt or ("年" in txt and "月" in txt) or re.fullmatch(r"20[12]\d", txt):
             _replace_text_preserve_style(
                 sh,
-                f"时间：{date}" if "时间" in txt else (f"日期：{date}" if "日期" in txt else c_right),
+                f"时间：{date}" if "时间" in txt else (f"日期：{date}" if "日期" in txt else (date[:4] if re.fullmatch(r"20[12]\d", txt) and date else c_right)),
                 fit_width_pt=w_pt,
                 fit_height_pt=h_pt,
                 min_sz_pt=10.5,
@@ -2052,11 +2441,15 @@ def _fill_cloned_closing(
         elif len(txt) > 1:
             remaining.append((sh, (bx, by, bw, bh)))
 
-    # Fallback for generic closing slides reusing cover-like layouts (e.g. Tongji S5)
+    # Fallback for generic closing slides reusing cover-like layouts (e.g. Tongji S5, RUC)
     if not title_done and remaining:
         remaining.sort(key=lambda item: (-_get_shape_font_sz(item[0]), item[1][1]))
-        top_box, (_, _, bw, bh) = remaining[0]
+        top_box, (tbx, tby, bw, bh) = remaining[0]
         _replace_text_preserve_style(top_box, [c_title, c_sub], fit_width_pt=bw * 72.0, fit_height_pt=bh * 72.0, min_sz_pt=14.0)
+        # Clear any extra leftover template paragraphs on the closing slide so they don't collide!
+        for extra_sh, _ in remaining[1:]:
+            if len(extra_sh.text_frame.text.strip()) > 16:
+                _replace_text_preserve_style(extra_sh, "")
 
 
 def _prepare_cloned_content_chrome(
@@ -2075,11 +2468,11 @@ def _prepare_cloned_content_chrome(
     logos, footers), place the slide title with zero chrome collision, and return the safe body box."""
     sx = w_in / 13.333
     sy = h_in / 7.5
-    scale = max(0.45, min(1.08, min(sx, sy)))
+    scale = max(0.45, min(2.25, min(sx, sy)))
 
     nav_markers = ("导航一", "导航二", "导航三", "导航四", "导航五")
     has_ustc_nav = any(
-        sh.shape_type == MSO_SHAPE_TYPE.GROUP
+        _safe_shape_type(sh) == MSO_SHAPE_TYPE.GROUP
         and ((sh.top or 0) / 914400.0) < 1.6 * sy
         and ((sh.height or 0) / 914400.0) < 1.6 * sy
         and any(
@@ -2091,6 +2484,7 @@ def _prepare_cloned_content_chrome(
     _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
 
     left_sidebar_right = 0.0
+    right_sidebar_left = w_in
     top_left_chrome_right = 0.0
     top_right_chrome_left = w_in - 0.65 * sx
     top_chrome_bottom = 0.0
@@ -2104,8 +2498,11 @@ def _prepare_cloned_content_chrome(
         # Ignore full-slide background photos / borders
         if sw_in > w_in * 0.78 and sh_in > h_in * 0.65:
             return
-        # Left vertical sidebar chrome
+        # Left vertical sidebar chrome OR narrow left-margin emblem (e.g. FDU sidebar, DHU left emblem `图片 14`)
         if l_in < 0.25 * sx and 0.6 * sx < sw_in < 2.4 * sx and sh_in > 5.0 * sy:
+            left_sidebar_right = max(left_sidebar_right, l_in + sw_in)
+            return
+        if _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE and l_in < 0.40 * sx and sw_in < 1.2 * sx and 0.4 * sy < sh_in < 2.5 * sy and t_in > 1.2 * sy:
             left_sidebar_right = max(left_sidebar_right, l_in + sw_in)
             return
         # Top-band chrome (logos, nav tabs, header divider lines, top bars)
@@ -2114,7 +2511,7 @@ def _prepare_cloned_content_chrome(
             # Thin horizontal divider rule or empty full-width banner shouldn't block horizontal gap,
             # only real localized top chrome (logos, nav tabs with text, badges, groups)
             is_rule = sh_in < 0.14 * sy
-            is_empty_banner = (sh.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE and not txt and sw_in > w_in * 0.70)
+            is_empty_banner = (_safe_shape_type(sh) == MSO_SHAPE_TYPE.AUTO_SHAPE and not txt and sw_in > w_in * 0.70)
             if not is_rule and not is_empty_banner:
                 top_chrome_bottom = max(top_chrome_bottom, t_in + sh_in)
                 if l_in + sw_in / 2.0 < w_in * 0.45:
@@ -2147,13 +2544,17 @@ def _prepare_cloned_content_chrome(
         sh_in = (sh.height or 0) / 914400.0
         txt = sh.text_frame.text.strip() if sh.has_text_frame else ""
 
-        # Track left vertical sidebar chrome (e.g. FDU Slide 4 left blue-gray bar)
+        # Track left OR right full-height vertical sidebar/photo panels (e.g. FDU left bar, HUST right campus photo)
         if l_in < 0.25 * sx and 0.6 * sx < sw_in < 2.4 * sx and sh_in > 5.0 * sy:
             left_sidebar_right = max(left_sidebar_right, l_in + sw_in)
             continue
+        if _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE and l_in > w_in * 0.48 and sw_in < w_in * 0.55 and sh_in > 5.5 * sy:
+            right_sidebar_left = min(right_sidebar_left, l_in)
+            continue
 
         # Always preserve full-slide background photos
-        if sh.shape_type == MSO_SHAPE_TYPE.PICTURE and sw_in > w_in * 0.75 and sh_in > h_in * 0.75:
+        st = _safe_shape_type(sh)
+        if st == MSO_SHAPE_TYPE.PICTURE and sw_in > w_in * 0.75 and sh_in > h_in * 0.75:
             continue
 
         # Always preserve USTC header nav / bottom wave groups, header logos, bottom watermarks/bars, slide numbers
@@ -2165,13 +2566,13 @@ def _prepare_cloned_content_chrome(
         if sh.name == "组合 4" and t_in > h_in - 2.0 * sy and sh_in < 1.8 * sy:
             bottom_decor_top = min(bottom_decor_top, t_in)
             continue
-        if sh.shape_type == MSO_SHAPE_TYPE.PICTURE and (t_in < 1.1 * sy or t_in > h_in - 2.0 * sy):
+        if st == MSO_SHAPE_TYPE.PICTURE and (t_in < 1.1 * sy or t_in > h_in - 2.0 * sy):
             _record_chrome_bounds(sh, l_in, t_in, sw_in, sh_in, txt)
             continue
-        if sh.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE and not txt and (t_in < 1.1 * sy or t_in > h_in - 1.1 * sy or (sw_in > w_in * 0.75 and sh_in > h_in * 0.60)):
+        if st == MSO_SHAPE_TYPE.AUTO_SHAPE and not txt and (t_in < 1.1 * sy or t_in > h_in - 1.1 * sy or (sw_in > w_in * 0.75 and sh_in > h_in * 0.60)):
             _record_chrome_bounds(sh, l_in, t_in, sw_in, sh_in, txt)
             continue
-        if sh.shape_type == MSO_SHAPE_TYPE.GROUP and t_in < 1.05 * sy and sh_in < 1.15 * sy:
+        if st == MSO_SHAPE_TYPE.GROUP and t_in < 1.05 * sy and sh_in < 1.15 * sy:
             # Preserve top header bar groups (e.g. ZJU 组合 5, SCAU 组合 41),
             # but capture/clear any embedded template title placeholders inside the group!
             grp_texts = [
@@ -2208,7 +2609,8 @@ def _prepare_cloned_content_chrome(
         _remove_shape(sh)
 
     body_left = max(0.65 * sx, left_sidebar_right + 0.35 * sx)
-    body_right_margin = 0.65 * sx
+    body_right_margin = max(0.65 * sx, (w_in - right_sidebar_left) + 0.30 * sx)
+    top_right_chrome_left = min(top_right_chrome_left, right_sidebar_left)
 
     if title_shape is not None:
         tl = (title_shape.left or 0) / 914400.0
@@ -2295,11 +2697,15 @@ def _render_slide_cloned(
         _fill_cloned_cover(slide, slide_ir, meta, total, w_in=w_in, h_in=h_in)
         return slide
 
-    # 2. TOC (use real TOC prototype if present and distinct from content slide)
+    # 2. TOC (use real TOC prototype if present and has enough item slots; otherwise drop and render on content chrome!)
     if role == "toc" and "toc" in proto_map and proto_map["toc"] != proto_map.get("content"):
         slide = _clone_slide(prs, get_proto("toc", 1))
-        _fill_cloned_toc(slide, slide_ir, w_in=w_in, h_in=h_in)
-        return slide
+        if _fill_cloned_toc(slide, slide_ir, w_in=w_in, h_in=h_in):
+            return slide
+        # Prototype TOC had too few text slots (e.g. SUSTech/UPC) -> discard it and fall through to clean content chrome!
+        sld_id = prs.slides._sldIdLst[-1]
+        prs.part.drop_rel(sld_id.rId)
+        prs.slides._sldIdLst.remove(sld_id)
 
     # 3. Section divider (use real section prototype if present)
     if role == "section" and "section" in proto_map:
@@ -2310,88 +2716,95 @@ def _render_slide_cloned(
     # 4. Closing
     if role == "closing":
         slide = _clone_slide(prs, get_proto("closing", len(orig_slides) - 1))
-        _fill_cloned_closing(slide, slide_ir, meta, total, w_in=w_in, h_in=h_in)
+        _fill_cloned_closing(slide, slide_ir, meta, total, w_in=w_in, h_in=h_in, theme=theme)
         return slide
 
-    # 5. Specialized USTC-style prototypes (when template explicitly defines dedicated figure/cards/timeline/table slides)
+    # 5. Specialized USTC-style prototypes ONLY when the prototype actually carries USTC's named slots!
     if role == "figure" and "figure" in proto_map and (slide_ir.get("figure") or {}).get("takeaways"):
-        fig = slide_ir["figure"]
-        slide = _clone_slide(prs, get_proto("figure", 4))
-        _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
-        for sh in slide.shapes:
-            if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
-                _replace_text_preserve_style(sh, title)
-        img_p = (
-            render_chart_png(fig["chart"], theme, cache_dir, f"s{idx+1}_fig")
-            if fig.get("chart")
-            else resolve_slide_image(fig.get("path"), ir_dir)
-        )
-        lines = ["分析要点"] + [f"• {normalize_bullet(t)['text']}" for t in fig.get("takeaways", [])]
-        for sh in list(slide.shapes):
-            if sh.has_text_frame and (sh.name == "左栏文本" or "要点小标题" in sh.text_frame.text):
-                _replace_text_preserve_style(sh, lines)
-            elif sh.shape_type == MSO_SHAPE_TYPE.PICTURE and (sh.name == "右侧配图" or (sh.left / 914400.0 > 5.0 and sh.width / 914400.0 < 8.0)):
-                box = (sh.left / 914400.0, sh.top / 914400.0, sh.width / 914400.0, sh.height / 914400.0)
-                _remove_shape(sh)
-                if img_p:
-                    _add_picture_fit(slide, img_p, *box)
-        return slide
+        fig_proto = get_proto("figure", 4)
+        is_ustc_fig = any(sh.name in ("左栏文本", "右侧配图") or (sh.has_text_frame and "要点小标题" in sh.text_frame.text) for sh in fig_proto.shapes)
+        if is_ustc_fig:
+            fig = slide_ir["figure"]
+            slide = _clone_slide(prs, fig_proto)
+            _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
+            for sh in slide.shapes:
+                if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
+                    _replace_text_preserve_style(sh, title)
+            img_p = (
+                render_chart_png(fig["chart"], theme, cache_dir, f"s{idx+1}_fig")
+                if fig.get("chart")
+                else resolve_slide_image(fig.get("path"), ir_dir)
+            )
+            lines = ["分析要点"] + [f"• {normalize_bullet(t)['text']}" for t in fig.get("takeaways", [])]
+            for sh in list(slide.shapes):
+                if sh.has_text_frame and (sh.name == "左栏文本" or "要点小标题" in sh.text_frame.text):
+                    _replace_text_preserve_style(sh, lines)
+                elif _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE and (sh.name == "右侧配图" or (sh.left / 914400.0 > 5.0 and sh.width / 914400.0 < 8.0)):
+                    box = (sh.left / 914400.0, sh.top / 914400.0, sh.width / 914400.0, sh.height / 914400.0)
+                    _remove_shape(sh)
+                    if img_p:
+                        _add_picture_fit(slide, img_p, *box)
+            return slide
 
     if role == "cards" and "cards" in proto_map and 2 <= len(slide_ir.get("cards", [])) <= 3:
-        cards = slide_ir["cards"]
-        slide = _clone_slide(prs, get_proto("cards", 5))
-        _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
-        for sh in slide.shapes:
-            if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
-                _replace_text_preserve_style(sh, title)
-        for c_i in range(3):
-            if c_i < len(cards):
-                c = cards[c_i]
-                metric = f"（{c['metric']}）" if c.get("metric") else ""
-                c_lines = [f"{c.get('title', '')}{metric}"]
-                if c.get("text"):
-                    c_lines.append(f"• {c['text']}")
-                for b in c.get("bullets", []):
-                    c_lines.append(f"• {normalize_bullet(b)['text']}")
-                for sh in slide.shapes:
-                    if sh.name == f"卡片文本{c_i}":
-                        _replace_text_preserve_style(sh, c_lines)
-            else:
-                for sh in list(slide.shapes):
-                    if sh.name in (f"卡片文本{c_i}", "卡片9121", "强调条9122"):
-                        _remove_shape(sh)
-        co = slide_ir.get("callout")
-        for sh in list(slide.shapes):
-            if sh.name == "结论条文本":
-                if co:
-                    _replace_text_preserve_style(sh, f"{co.get('title', '小结')}：{co.get('text', '')}")
+        cards_proto = get_proto("cards", 5)
+        if any(sh.name == "卡片文本0" for sh in cards_proto.shapes):
+            cards = slide_ir["cards"]
+            slide = _clone_slide(prs, cards_proto)
+            _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
+            for sh in slide.shapes:
+                if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
+                    _replace_text_preserve_style(sh, title)
+            for c_i in range(3):
+                if c_i < len(cards):
+                    c = cards[c_i]
+                    metric = f"（{c['metric']}）" if c.get("metric") else ""
+                    c_lines = [f"{c.get('title', '')}{metric}"]
+                    if c.get("text"):
+                        c_lines.append(f"• {c['text']}")
+                    for b in c.get("bullets", []):
+                        c_lines.append(f"• {normalize_bullet(b)['text']}")
+                    for sh in slide.shapes:
+                        if sh.name == f"卡片文本{c_i}":
+                            _replace_text_preserve_style(sh, c_lines)
                 else:
+                    for sh in list(slide.shapes):
+                        if sh.name in (f"卡片文本{c_i}", "卡片9121", "强调条9122"):
+                            _remove_shape(sh)
+            co = slide_ir.get("callout")
+            for sh in list(slide.shapes):
+                if sh.name == "结论条文本":
+                    if co:
+                        _replace_text_preserve_style(sh, f"{co.get('title', '小结')}：{co.get('text', '')}")
+                    else:
+                        _remove_shape(sh)
+                elif sh.name == "深蓝条9131" and not co:
                     _remove_shape(sh)
-            elif sh.name == "深蓝条9131" and not co:
-                _remove_shape(sh)
-        return slide
+            return slide
 
     if role == "timeline" and "timeline" in proto_map and 2 <= len(slide_ir.get("timeline", [])) <= 4:
-        steps = slide_ir["timeline"]
-        slide = _clone_slide(prs, get_proto("timeline", 7))
-        _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
-        for sh in slide.shapes:
-            if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
-                _replace_text_preserve_style(sh, title)
-        for st_i in range(4):
-            if st_i < len(steps):
-                st = steps[st_i]
-                for sh in slide.shapes:
-                    if sh.name == f"阶段标题{st_i}":
-                        _replace_text_preserve_style(sh, st.get("title", ""))
-                    elif sh.name == f"阶段说明{st_i}":
-                        detail = " · ".join(p for p in [st.get("period", ""), st.get("detail", "")] if p)
-                        _replace_text_preserve_style(sh, detail)
-            else:
-                for sh in list(slide.shapes):
-                    if sh.name in (f"节点{st_i}", f"阶段标题{st_i}", f"阶段说明{st_i}"):
-                        _remove_shape(sh)
-        return slide
+        tl_proto = get_proto("timeline", 7)
+        if any(sh.name == "阶段标题0" for sh in tl_proto.shapes):
+            steps = slide_ir["timeline"]
+            slide = _clone_slide(prs, tl_proto)
+            _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
+            for sh in slide.shapes:
+                if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
+                    _replace_text_preserve_style(sh, title)
+            for st_i in range(4):
+                if st_i < len(steps):
+                    st = steps[st_i]
+                    for sh in slide.shapes:
+                        if sh.name == f"阶段标题{st_i}":
+                            _replace_text_preserve_style(sh, st.get("title", ""))
+                        elif sh.name == f"阶段说明{st_i}":
+                            detail = " · ".join(p for p in [st.get("period", ""), st.get("detail", "")] if p)
+                            _replace_text_preserve_style(sh, detail)
+                else:
+                    for sh in list(slide.shapes):
+                        if sh.name in (f"节点{st_i}", f"阶段标题{st_i}", f"阶段说明{st_i}"):
+                            _remove_shape(sh)
+            return slide
 
     if role == "table" and "table" in proto_map:
         tbl_proto = get_proto("table", 9)
@@ -2573,7 +2986,7 @@ def audit_pptx(pptx_path: Path, expected_slides: int) -> dict[str, Any]:
                 if sh.has_table:
                     tables += 1
                     content_boxes.append((f"Table({sh.name})", "__table__", (bx, by, bw, bh), top_group_id, is_ph))
-                if sh.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                if _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE:
                     pictures += 1
                 if sh.has_text_frame:
                     txt = sh.text_frame.text.strip()
@@ -2583,6 +2996,7 @@ def audit_pptx(pptx_path: Path, expected_slides: int) -> dict[str, Any]:
                         if (
                             not _is_slide_number_shape(sh)
                             and not _is_vertical_brand_label(sh)
+                            and not _is_off_canvas(bx, by, bw, bh, w_in, h_in, sh.name)
                             and "designed by" not in txt.lower()
                             and not is_giant_sec_num
                             and not (bw > w_in * 0.85 and bh > h_in * 0.70)
@@ -2601,6 +3015,12 @@ def audit_pptx(pptx_path: Path, expected_slides: int) -> dict[str, Any]:
                     f"Slide {s_idx} OOB: {label} ({bx:.2f},{by:.2f},{bw:.2f}x{bh:.2f}) exceeds {w_in:.2f}x{h_in:.2f}"
                 )
 
+        # Also ignore intentional template layered "目录" + "CONTENTS" watermarks & pure dotted leader lines
+        def _is_toc_watermark_pair(ta: str, tb: str) -> bool:
+            ca, cb = re.sub(r"\s+", "", ta).lower(), re.sub(r"\s+", "", tb).lower()
+            wset = {"目录", "contents", "content", "outline", "context"}
+            return (ca in wset and cb in wset)
+
         # Check pair collisions between distinct top-level text/table elements
         for i in range(len(content_boxes)):
             lbl_a, txt_a, box_a, gid_a, _ = content_boxes[i]
@@ -2608,15 +3028,15 @@ def audit_pptx(pptx_path: Path, expected_slides: int) -> dict[str, Any]:
                 lbl_b, txt_b, box_b, gid_b, _ = content_boxes[j]
                 if gid_a == gid_b:
                     continue
-                # Ignore intentional template layered shadow duplicates with identical text (e.g. WHU Slide 2 `目  录`)
-                if txt_a != "__table__" and txt_a == txt_b:
+                # Ignore intentional template layered shadow duplicates or bilingual `目录`+`CONTENTS` watermarks
+                if txt_a != "__table__" and (txt_a == txt_b or _is_toc_watermark_pair(txt_a, txt_b)):
                     continue
                 ox, oy, area = _box_overlap(box_a, box_b)
                 if area > 0.15 and ox > 0.25 * min(box_a[2], box_b[2]) and oy > 0.25 * min(box_a[3], box_b[3]):
                     layout_warnings.append(f"Slide {s_idx} OVERLAP: {lbl_a} vs {lbl_b} (area={area:.2f} in^2)")
 
         # Check non-placeholder (synthesized/cloned) content boxes colliding with localized slide_layout chrome
-        # (e.g. CQU top-left logo & top-right nav tabs; native placeholders are authored over layout art by design!)
+        # (e.g. CQU top-left logo & top-right nav tabs; ignore full-width banners and large background watermarks!)
         try:
             for lsh in slide.slide_layout.shapes:
                 if getattr(lsh, "is_placeholder", False):
@@ -2626,13 +3046,17 @@ def audit_pptx(pptx_path: Path, expected_slides: int) -> dict[str, Any]:
                 lw = (lsh.width or 0) / 914400.0
                 lh = (lsh.height or 0) / 914400.0
                 ltxt = lsh.text_frame.text.strip() if lsh.has_text_frame else ""
+                lst = _safe_shape_type(lsh)
                 if lw > w_in * 0.65:
                     continue
-                if lh < 0.14 or (lsh.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE and not ltxt):
+                # Large centered/corner background watermarks (e.g. ZZU 5.9x5.9, SWPU 3.5x3.0, ECUST 3.9x3.8) sit behind content by design
+                if lst == MSO_SHAPE_TYPE.PICTURE and min(lw, lh) > 2.0 * sy:
                     continue
-                if lsh.shape_type == MSO_SHAPE_TYPE.PICTURE or ltxt:
+                if lh < 0.14 or (lst == MSO_SHAPE_TYPE.AUTO_SHAPE and not ltxt):
+                    continue
+                if lst == MSO_SHAPE_TYPE.PICTURE or ltxt:
                     for label, _, box_c, _, is_ph in content_boxes:
-                        if is_ph and lsh.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                        if is_ph and lst == MSO_SHAPE_TYPE.PICTURE:
                             continue
                         ox, oy, area = _box_overlap(box_c, (lx, ly, lw, lh))
                         if area > 0.15 and ox > 0.25 * min(box_c[2], lw) and oy > 0.25 * min(box_c[3], lh):
@@ -2730,7 +3154,7 @@ def render_pptx(
                 c_types = {str(p.placeholder_format.type).split(".")[-1].split(" ")[0] for p in c_lay.placeholders}
                 has_photo_bg = any(
                     not getattr(s, "is_placeholder", False)
-                    and s.shape_type == MSO_SHAPE_TYPE.PICTURE
+                    and _safe_shape_type(s) == MSO_SHAPE_TYPE.PICTURE
                     and ((s.width or 0) / max(float(prs.slide_width or 1), 1.0)) >= 0.85
                     and ((s.height or 0) / max(float(prs.slide_height or 1), 1.0)) >= 0.85
                     for s in (*list(c_lay.shapes), *list(c_lay.slide_master.shapes))
@@ -2752,9 +3176,9 @@ def render_pptx(
                 1
                 for sh in orig_slides[0].shapes
                 if not sh.is_placeholder
-                and sh.shape_type in (MSO_SHAPE_TYPE.PICTURE, MSO_SHAPE_TYPE.GROUP, MSO_SHAPE_TYPE.AUTO_SHAPE)
+                and _safe_shape_type(sh) in (MSO_SHAPE_TYPE.PICTURE, MSO_SHAPE_TYPE.GROUP, MSO_SHAPE_TYPE.AUTO_SHAPE)
             )
-            if extra_vis >= 2:
+            if 2 <= extra_vis <= 18 and len(orig_slides[0].shapes) <= 22:
                 orig_cover = orig_slides[0]
         for idx, slide_ir in enumerate(slides_ir):
             slide = _render_slide_master_layout(
