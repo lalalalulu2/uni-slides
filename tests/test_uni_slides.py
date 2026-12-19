@@ -409,3 +409,241 @@ def test_standalone_copied_skill_runs_from_unrelated_workspace(tmp_path: Path) -
     assert (out_dir / "pku_course_report.html").exists()
     assert (out_dir / "pku_course_report_latex" / "overleaf_bundle.zip").exists()
     assert list(copied_skill.glob("templates/universities/*/upstream")) == []
+
+
+def test_all_core_schools_pass_geometric_layout_audit(tmp_path: Path) -> None:
+    """Every core bundled school (master_layouts + clone_slides) must pass both leftover
+    and geometric OOB/overlap audit with zero layout warnings."""
+    for school_id in ("thu", "pku", "sjtu", "fdu", "zju", "ustc"):
+        report = build_deck(
+            ir_path=EXAMPLES_DIR / "thesis_defense.ir.json",
+            out_dir=tmp_path / f"audit_{school_id}",
+            formats=["pptx"],
+            school=school_id,
+            auto_fetch=False,
+        )
+        aud = report["outputs"]["pptx"]["audit"]
+        assert aud["ok"] is True, f"{school_id} leftovers: {aud['placeholder_leftovers']}"
+        assert aud["layout_ok"] is True, f"{school_id} layout warnings: {aud['layout_warnings']}"
+
+
+def test_layout_chrome_collision_avoidance_and_decorative_shape_safety(tmp_path: Path) -> None:
+    """Regression test for CQU-style templates where top-left logo + top-right nav tabs live on
+    slide_layout and decorative giant AutoShapes carry stray characters on TOC/Section slides."""
+    import copy
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.util import Inches, Pt
+
+    tpl_path = tmp_path / "cqu_like.pptx"
+    prs = Presentation()
+    prs.slide_width = Inches(13.333)
+    prs.slide_height = Inches(7.5)
+
+    # Put top-left brand badge + 4 top-right nav tabs onto content_lay (slide_layouts[6]);
+    # cover/TOC/section/closing use clean blank layout slide_layouts[5] without content header chrome (just like CQU!)
+    clean_lay = prs.slide_layouts[5]
+    content_lay = prs.slide_layouts[6]
+    tmp_slide = prs.slides.add_slide(content_lay)
+    logo_box = tmp_slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.39), Inches(0.10), Inches(1.84), Inches(0.59))
+    logo_box.text_frame.text = "测试大学"
+    content_lay.shapes._spTree.append(copy.deepcopy(logo_box._element))
+    for i, nav_txt in enumerate(("研究背景", "研究方法", "研究内容", "研究结论")):
+        tab = tmp_slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(6.25 + i * 1.77), Inches(0.0), Inches(1.77), Inches(0.79))
+        tab.text_frame.text = nav_txt
+        content_lay.shapes._spTree.append(copy.deepcopy(tab._element))
+    # Drop helper tmp_slide
+    sld_id = prs.slides._sldIdLst[0]
+    prs.part.drop_rel(sld_id.rId)
+    prs.slides._sldIdLst.remove(sld_id)
+
+    # Slide 0: Cover
+    s0 = prs.slides.add_slide(clean_lay)
+    for ph in list(s0.placeholders):
+        ph._element.getparent().remove(ph._element)
+    for _ in range(2):
+        s0.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(1.0), Inches(0.2))
+    tb_t = s0.shapes.add_textbox(Inches(0.8), Inches(2.0), Inches(9.5), Inches(1.5))
+    tb_t.text_frame.text = "测试大学PPT模板"
+    tb_t.text_frame.paragraphs[0].runs[0].font.size = Pt(36)
+    tb_a = s0.shapes.add_textbox(Inches(0.8), Inches(4.5), Inches(4.5), Inches(0.9))
+    tb_a.text_frame.text = "汇报人：XXX\n日期：2026年6月"
+
+    # Slide 1: TOC with giant decorative parallelogram holding stray `'v'`
+    s1 = prs.slides.add_slide(clean_lay)
+    for ph in list(s1.placeholders):
+        ph._element.getparent().remove(ph._element)
+    para = s1.shapes.add_shape(MSO_SHAPE.PARALLELOGRAM, Inches(5.06), Inches(0.0), Inches(3.82), Inches(7.5))
+    para.text_frame.text = "v"
+    s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.0), Inches(0.5), Inches(0.14), Inches(0.6))
+    h_toc = s1.shapes.add_textbox(Inches(0.55), Inches(0.53), Inches(1.5), Inches(0.5))
+    h_toc.text_frame.text = "目录"
+    for i, lbl in enumerate(("研究背景", "研究方法", "研究内容", "研究成果")):
+        tb = s1.shapes.add_textbox(Inches(1.5), Inches(2.2 + i * 1.0), Inches(2.2), Inches(0.45))
+        tb.text_frame.text = lbl
+
+    # Slide 2: Section with giant decorative parallelogram + right-panel ribbon title
+    s2 = prs.slides.add_slide(clean_lay)
+    for ph in list(s2.placeholders):
+        ph._element.getparent().remove(ph._element)
+    para2 = s2.shapes.add_shape(MSO_SHAPE.PARALLELOGRAM, Inches(5.5), Inches(0.0), Inches(3.82), Inches(7.5))
+    para2.text_frame.text = "v"
+    s2.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(7.0), Inches(3.8), Inches(5.8), Inches(0.9))
+    num = s2.shapes.add_textbox(Inches(10.3), Inches(1.8), Inches(2.0), Inches(1.5))
+    num.text_frame.text = "01"
+    sec_t = s2.shapes.add_textbox(Inches(9.49), Inches(3.92), Inches(2.76), Inches(0.71))
+    sec_t.text_frame.text = "研究背景"
+
+    # Slide 3: Content prototype (inherits layout logo + 4 top-right nav tabs, no title textbox)
+    s3 = prs.slides.add_slide(content_lay)
+    s3.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.8), Inches(2.0), Inches(3.0), Inches(2.0))
+    s3.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(4.5), Inches(2.0), Inches(3.0), Inches(2.0))
+
+    # Slide 4: Closing
+    s4 = prs.slides.add_slide(clean_lay)
+    for ph in list(s4.placeholders):
+        ph._element.getparent().remove(ph._element)
+    for _ in range(2):
+        s4.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(1.0), Inches(0.2))
+    c_tb = s4.shapes.add_textbox(Inches(2.5), Inches(3.0), Inches(8.0), Inches(1.0))
+    c_tb.text_frame.text = "感谢各位老师聆听"
+
+    prs.save(str(tpl_path))
+
+    report = build_deck(
+        ir_path=EXAMPLES_DIR / "thesis_defense.ir.json",
+        out_dir=tmp_path / "cqu_out",
+        formats=["pptx"],
+        pptx_template=str(tpl_path),
+        auto_fetch=False,
+    )
+    out_pptx = Path(report["outputs"]["pptx"]["output_path"])
+    aud = report["outputs"]["pptx"]["audit"]
+    assert report["outputs"]["pptx"]["mode"] == "clone_slides"
+    assert aud["ok"] is True, aud["placeholder_leftovers"]
+    assert aud["layout_ok"] is True, aud["layout_warnings"]
+
+    # Confirm decorative parallelogram stayed empty and synthesized content title sat below nav bar (>= 0.85 in)
+    out_prs = Presentation(str(out_pptx))
+    for sh in out_prs.slides[1].shapes:
+        if sh.name == "Parallelogram 2" or (sh.width / 914400 > 3.5 and sh.height / 914400 > 7.0):
+            assert not (sh.has_text_frame and sh.text_frame.text.strip())
+    # Slide 4 is first content slide; its title textbox must sit cleanly below top nav tabs (top >= 0.85 in)
+    s4_titles = [
+        sh for sh in out_prs.slides[3].shapes
+        if sh.has_text_frame and "边缘端 ViT" in sh.text_frame.text
+    ]
+    assert s4_titles and (s4_titles[0].top / 914400.0) >= 0.85
+
+
+def test_small_canvas_scaling_and_table_fit(tmp_path: Path) -> None:
+    """Regression test for 10.00 x 5.62 in templates (e.g. HKUST-GZ, NBU, SWPU):
+    tables, bullets, and callouts must scale proportionally with zero OOB or overlap."""
+    from pptx.util import Inches
+
+    tpl_path = tmp_path / "small_10x562.pptx"
+    prs = Presentation()
+    prs.slide_width = Inches(10.0)
+    prs.slide_height = Inches(5.625)
+    # Proportionally scale default 4:3 (10x7.5) layout placeholders to genuine 16:9 (10x5.625)
+    for lay in prs.slide_layouts:
+        for ph in lay.placeholders:
+            if ph.top is not None:
+                ph.top = int(ph.top * 0.75)
+            if ph.height is not None:
+                ph.height = int(ph.height * 0.75)
+    # Add 1 sample slide so it stays in master_layouts mode
+    prs.slides.add_slide(prs.slide_layouts[0])
+    prs.save(str(tpl_path))
+
+    report = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=tmp_path / "small_out",
+        formats=["pptx"],
+        pptx_template=str(tpl_path),
+        auto_fetch=False,
+    )
+    aud = report["outputs"]["pptx"]["audit"]
+    assert aud["ok"] is True, aud["placeholder_leftovers"]
+    assert aud["layout_ok"] is True, aud["layout_warnings"]
+    out_prs = Presentation(report["outputs"]["pptx"]["output_path"])
+    # Verify table on Slide 5 fits completely inside 5.625 in slide height
+    tbl_shapes = [sh for sh in out_prs.slides[4].shapes if sh.has_table]
+    assert tbl_shapes
+    assert ((tbl_shapes[0].top + tbl_shapes[0].height) / 914400.0) <= 5.55
+
+
+def test_multi_master_layout_flattening_and_light_master_preference() -> None:
+    """Regression test for multi-master templates (e.g. HKUST-GZ, UM, HDU):
+    _describe_layouts must scan ALL slide masters, reject misnamed CENTER_TITLE layouts
+    as content, reject 0-body 'Comparison' layouts, and prefer clean light masters over
+    full-slide photo-background masters."""
+    from types import SimpleNamespace
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    from inspect_pptx_template import _describe_layouts
+
+    def _ph(idx: int, ptype: str, w: float = 8.0, h: float = 3.5):
+        return SimpleNamespace(
+            is_placeholder=True,
+            placeholder_format=SimpleNamespace(idx=idx, type=f"PP_PLACEHOLDER.{ptype} (1)"),
+            name=f"ph_{idx}",
+            left=int(0.5 * 914400),
+            top=int(0.5 * 914400),
+            width=int(w * 914400),
+            height=int(h * 914400),
+        )
+
+    def _lay(name: str, phs: list, master_shapes: list, partname: str):
+        master = SimpleNamespace(shapes=master_shapes, slide_layouts=[])
+        lay = SimpleNamespace(
+            name=name,
+            placeholders=phs,
+            shapes=[],
+            slide_master=master,
+            part=SimpleNamespace(partname=partname),
+        )
+        return lay
+
+    full_photo = SimpleNamespace(
+        is_placeholder=False,
+        shape_type=MSO_SHAPE_TYPE.PICTURE,
+        width=int(10.0 * 914400),
+        height=int(5.625 * 914400),
+    )
+
+    # Master 0: only cover & misnamed cover ('Title and Content' with CENTER_TITLE+SUBTITLE)
+    m0 = SimpleNamespace(shapes=[full_photo], slide_layouts=[])
+    m0.slide_layouts = [
+        _lay("Title Slide", [_ph(0, "CENTER_TITLE"), _ph(1, "SUBTITLE")], [full_photo], "/ppt/slideLayouts/slideLayout1.xml"),
+        _lay("Title and Content", [_ph(0, "CENTER_TITLE"), _ph(1, "SUBTITLE")], [full_photo], "/ppt/slideLayouts/slideLayout2.xml"),
+    ]
+    # Master 1: dark full-photo content layouts (like HKUST-GZ M3)
+    m1 = SimpleNamespace(shapes=[full_photo], slide_layouts=[])
+    m1.slide_layouts = [
+        _lay("Title and Content", [_ph(0, "TITLE", 8.5, 0.8), _ph(1, "OBJECT")], [full_photo], "/ppt/slideLayouts/slideLayout3.xml"),
+        _lay("Two Content", [_ph(0, "TITLE", 8.5, 0.8), _ph(1, "OBJECT", 4.0, 3.5), _ph(2, "OBJECT", 4.0, 3.5)], [full_photo], "/ppt/slideLayouts/slideLayout4.xml"),
+        _lay("Comparison", [_ph(0, "TITLE", 8.5, 0.8)], [full_photo], "/ppt/slideLayouts/slideLayout5.xml"),
+    ]
+    # Master 2: clean light white content layouts (like HKUST-GZ M4)
+    m2 = SimpleNamespace(shapes=[], slide_layouts=[])
+    m2.slide_layouts = [
+        _lay("Title and Content", [_ph(0, "TITLE", 8.5, 0.8), _ph(1, "OBJECT")], [], "/ppt/slideLayouts/slideLayout6.xml"),
+        _lay("Two Content", [_ph(0, "TITLE", 8.5, 0.8), _ph(1, "OBJECT", 4.0, 3.5), _ph(2, "OBJECT", 4.0, 3.5)], [], "/ppt/slideLayouts/slideLayout7.xml"),
+        _lay("Comparison", [_ph(0, "TITLE", 8.5, 0.8)], [], "/ppt/slideLayouts/slideLayout8.xml"),
+    ]
+    for m in (m0, m1, m2):
+        for lay in m.slide_layouts:
+            lay.slide_master = m
+
+    fake_prs = SimpleNamespace(
+        slide_width=int(10.0 * 914400),
+        slide_height=int(5.625 * 914400),
+        slide_masters=[m0, m1, m2],
+        slides=[],
+    )
+    layouts_info, layout_map = _describe_layouts(fake_prs)
+    assert len(layouts_info) == 8
+    assert layout_map["cover"] == 0
+    assert layout_map["content"] == 5      # Master 2 light 'Title and Content', NOT M0.L1 cover or M1 dark photo!
+    assert layout_map["two_column"] == 6   # Master 2 light 'Two Content'
+    assert "comparison" not in layout_map  # Misnamed 0-body 'Comparison' rejected!
+    assert layout_map["title_only"] == 7   # Master 2 light TITLE-only layout!

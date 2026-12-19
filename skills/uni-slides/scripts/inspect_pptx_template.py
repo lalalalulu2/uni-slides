@@ -42,7 +42,8 @@ def _is_neutral_hex(hex_color: str) -> bool:
     mx, mn = max(r, g, b), min(r, g, b)
     sat = (mx - mn) / max(mx, 1)
     # Filter near-white, near-black, and low-saturation grays
-    if mx < 38 or mn > 225 or sat < 0.16:
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    if mx < 38 or mn > 225 or sat < 0.16 or lum > 195:
         return True
     return False
 
@@ -172,10 +173,42 @@ def _extract_logo_candidate(prs: Presentation, assets_dir: Path) -> str | None:
     return str(out_file)
 
 
+def _all_slide_layouts(prs: Presentation) -> list[tuple[int, Any]]:
+    """Return every (master_idx, slide_layout) across ALL slide masters in flat order.
+    Note: `prs.slide_layouts` in python-pptx only exposes `prs.slide_masters[0]`,
+    missing content layouts in multi-master templates (e.g. HKUST-GZ, UM, HDU, PolyU)."""
+    out: list[tuple[int, Any]] = []
+    for mi, master in enumerate(prs.slide_masters):
+        for layout in master.slide_layouts:
+            out.append((mi, layout))
+    return out
+
+
 def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Inspect all slide layouts and heuristically map logical uni-slides roles to layout indices."""
+    """Inspect all slide layouts across all slide masters and map logical uni-slides roles
+    to flat layout indices, validating real placeholder structure alongside layout names."""
+    all_layouts = _all_slide_layouts(prs)
+    slide_w = float(prs.slide_width or 1)
+    slide_h = float(prs.slide_height or 1)
     layouts_info: list[dict[str, Any]] = []
-    for idx, layout in enumerate(prs.slide_layouts):
+    partname_to_idx: dict[str, int] = {}
+    for idx, (master_idx, layout) in enumerate(all_layouts):
+        try:
+            partname_to_idx[str(layout.part.partname)] = idx
+        except Exception:
+            pass
+        # Detect full-slide photo/dark-overlay backgrounds (e.g. HKUST-GZ dark photo master M3 vs clean white M4)
+        has_full_photo_bg = False
+        try:
+            for sh in (*list(layout.shapes), *list(layout.slide_master.shapes)):
+                if getattr(sh, "is_placeholder", False):
+                    continue
+                if sh.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                    if ((sh.width or 0) / slide_w) >= 0.85 and ((sh.height or 0) / slide_h) >= 0.85:
+                        has_full_photo_bg = True
+                        break
+        except Exception:
+            pass
         phs: list[dict[str, Any]] = []
         for ph in layout.placeholders:
             try:
@@ -194,12 +227,42 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
             })
         layouts_info.append({
             "index": idx,
+            "master_index": master_idx,
             "name": layout.name or f"Layout {idx}",
+            "has_full_photo_bg": has_full_photo_bg,
             "placeholders": phs,
         })
 
-    def has_type(lay: dict[str, Any], *names: str) -> int:
-        return sum(1 for p in lay["placeholders"] if any(n in p["type"] for n in names))
+    def count_exact(lay: dict[str, Any], *types: str) -> int:
+        return sum(1 for p in lay["placeholders"] if p["type"] in types)
+
+    def has_header_title(lay: dict[str, Any]) -> int:
+        return count_exact(lay, "TITLE", "VERTICAL_TITLE")
+
+    def has_center_title(lay: dict[str, Any]) -> int:
+        return count_exact(lay, "CENTER_TITLE")
+
+    def has_subtitle(lay: dict[str, Any]) -> int:
+        return count_exact(lay, "SUBTITLE")
+
+    def content_body_count(lay: dict[str, Any]) -> int:
+        """Count real content BODY/OBJECT placeholders (ignoring tiny section-number badges)."""
+        n = 0
+        for p in lay["placeholders"]:
+            if p["type"] not in ("BODY", "OBJECT"):
+                continue
+            # Tiny corner badges (e.g. HDU `01` badge 0.8x0.6 in) are not main content boxes
+            if p["width_in"] > 0 and p["height_in"] > 0 and p["width_in"] < 1.6 and p["height_in"] < 1.2:
+                continue
+            n += 1
+        return n
+
+    def non_meta_count(lay: dict[str, Any]) -> int:
+        return sum(
+            1
+            for p in lay["placeholders"]
+            if p["type"] not in ("DATE", "FOOTER", "SLIDE_NUMBER", "HEADER")
+        )
 
     def name_match(lay: dict[str, Any], keywords: tuple[str, ...]) -> bool:
         nm = lay["name"].lower()
@@ -207,9 +270,9 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
 
     layout_map: dict[str, int] = {}
 
-    # 1. Cover
+    # 1. Cover: prefer Slide 0's actual layout if it's a title/cover layout, else first match
     for lay in layouts_info:
-        if name_match(lay, ("封面", "title slide", "标题幻灯片", "首页", "cover")) or has_type(lay, "CENTER_TITLE") > 0:
+        if name_match(lay, ("封面", "title slide", "标题幻灯片", "首页", "cover")) or has_center_title(lay) > 0:
             layout_map["cover"] = lay["index"]
             break
     layout_map.setdefault("cover", 0)
@@ -218,7 +281,7 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
     for lay in layouts_info:
         if lay["index"] == layout_map["cover"]:
             continue
-        if name_match(lay, ("目录", "outline", "contents", "toc")):
+        if name_match(lay, ("目录", "outline", "contents", "toc", "agenda")):
             layout_map["toc"] = lay["index"]
             break
 
@@ -230,50 +293,97 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
             layout_map["section"] = lay["index"]
             break
 
-    # 4. Comparison (2 titles + 2 bodies) & Two-column (1 title + 2 bodies)
-    for lay in layouts_info:
-        if name_match(lay, ("比较", "comparison")):
+    # Prefer clean non-photo-background masters for content/two-column/table slides (e.g. HKUST-GZ M4 white over M3 dark photo!)
+    light_first = sorted(layouts_info, key=lambda l: (1 if l.get("has_full_photo_bg") else 0, l["index"]))
+
+    # 4. Comparison & Two-column: require >=2 real body/object slots so misnamed layouts
+    #    (e.g. HKUST-GZ `Comparison` which only has 1 TITLE) never hijack two-column slides!
+    for lay in light_first:
+        if name_match(lay, ("比较", "comparison")) and content_body_count(lay) >= 2:
             layout_map["comparison"] = lay["index"]
             break
-    for lay in layouts_info:
+    for lay in light_first:
         if lay["index"] == layout_map.get("comparison"):
             continue
-        if name_match(lay, ("两栏", "双栏", "two content")) or (
-            has_type(lay, "TITLE") >= 1 and has_type(lay, "BODY", "OBJECT") == 2
+        if (name_match(lay, ("两栏", "双栏", "two content")) and content_body_count(lay) >= 2) or (
+            has_header_title(lay) >= 1 and content_body_count(lay) == 2
         ):
             layout_map["two_column"] = lay["index"]
             break
 
-    # 5. Content (title + single body/object)
-    for lay in layouts_info:
-        if lay["index"] in (layout_map.get("cover"), layout_map.get("toc"), layout_map.get("section"), layout_map.get("two_column"), layout_map.get("comparison")):
+    # 5. Content: prioritize real header-title + body/object layouts (never CENTER_TITLE cover clones
+    #    like HKUST-GZ M0.L1 which is misnamed `Title and Content` despite being a dark photo cover!)
+    reserved = {layout_map.get("cover"), layout_map.get("toc"), layout_map.get("section"), layout_map.get("two_column"), layout_map.get("comparison")}
+    for lay in light_first:
+        if lay["index"] in reserved:
             continue
-        if name_match(lay, ("标题和内容", "title and content", "正文", "内容")) or (
-            has_type(lay, "TITLE") >= 1 and has_type(lay, "BODY", "OBJECT") == 1
-        ):
+        if name_match(lay, ("标题和内容", "title and content", "正文", "内容")) and has_header_title(lay) >= 1 and content_body_count(lay) >= 1:
             layout_map["content"] = lay["index"]
             break
+    if "content" not in layout_map:
+        for lay in light_first:
+            if lay["index"] in reserved:
+                continue
+            if has_header_title(lay) >= 1 and content_body_count(lay) == 1 and has_center_title(lay) == 0:
+                layout_map["content"] = lay["index"]
+                break
+    if "content" not in layout_map:
+        # Custom templates (e.g. SJTU) use a top BODY title + lower BODY content with no CENTER_TITLE
+        for lay in light_first:
+            if lay["index"] in reserved:
+                continue
+            if name_match(lay, ("标题和内容", "title and content", "正文", "内容")) and has_center_title(lay) == 0 and has_subtitle(lay) == 0:
+                layout_map["content"] = lay["index"]
+                break
+    if "content" not in layout_map:
+        for lay in light_first:
+            if lay["index"] in reserved:
+                continue
+            if name_match(lay, ("标题和内容", "title and content", "正文", "内容")):
+                layout_map["content"] = lay["index"]
+                break
 
-    # 6. Title-only
-    for lay in layouts_info:
-        if name_match(lay, ("仅标题", "title only")) or (
-            has_type(lay, "TITLE") >= 1 and has_type(lay, "BODY", "OBJECT", "SUBTITLE") == 0
-        ):
-            layout_map["title_only"] = lay["index"]
-            break
+    # 6. Title-only: strictly require a header title and 0 body/object/subtitle placeholders
+    for lay in light_first:
+        if has_header_title(lay) >= 1 and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
+            if name_match(lay, ("仅标题", "title only", "空白页")):
+                layout_map["title_only"] = lay["index"]
+                break
+    if "title_only" not in layout_map:
+        for lay in light_first:
+            if lay["index"] in (layout_map.get("cover"), layout_map.get("section")):
+                continue
+            if has_header_title(lay) >= 1 and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
+                layout_map["title_only"] = lay["index"]
+                break
 
-    # 7. Closing / Ending layout (if dedicated)
+    # 7. Closing / Ending layout (by name, or inferred from a thank-you sample slide using a distinct layout)
     for lay in layouts_info:
         if name_match(lay, ("封底", "末尾", "结束", "致谢", "感谢", "closing", "ending", "thank")):
             layout_map["closing"] = lay["index"]
             break
+    if "closing" not in layout_map and len(prs.slides) >= 2:
+        for tail_slide in list(prs.slides)[-2:]:
+            tail_txt = _collect_slide_all_text(tail_slide.shapes).lower()
+            if any(k in tail_txt for k in ("thank", "感谢", "谢谢", "致谢", "指正")):
+                try:
+                    t_idx = partname_to_idx.get(str(tail_slide.slide_layout.part.partname))
+                except Exception:
+                    t_idx = None
+                if t_idx is not None and t_idx not in (layout_map.get("cover"), layout_map.get("content")):
+                    layout_map["closing"] = t_idx
+                    break
 
-    # 8. Blank
-    for lay in layouts_info:
-        non_meta = [p for p in lay["placeholders"] if not any(k in p["type"] for k in ("DATE", "FOOTER", "SLIDE_NUMBER"))]
-        if name_match(lay, ("空白", "blank")) or len(non_meta) == 0:
+    # 8. Blank: strictly 0 non-meta placeholders
+    for lay in light_first:
+        if non_meta_count(lay) == 0 and name_match(lay, ("空白", "blank")):
             layout_map["blank"] = lay["index"]
             break
+    if "blank" not in layout_map:
+        for lay in light_first:
+            if non_meta_count(lay) == 0:
+                layout_map["blank"] = lay["index"]
+                break
 
     # Fallbacks
     fallback_idx = 1 if len(layouts_info) > 1 else 0
@@ -281,7 +391,7 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
     layout_map.setdefault("toc", layout_map["content"])
     layout_map.setdefault("section", layout_map["cover"])
     layout_map.setdefault("two_column", layout_map.get("comparison", layout_map["content"]))
-    layout_map.setdefault("title_only", layout_map.get("blank", layout_map["content"]))
+    layout_map.setdefault("title_only", layout_map.get("content", layout_map.get("blank", fallback_idx)))
     layout_map.setdefault("blank", layouts_info[-1]["index"] if layouts_info else 0)
 
     return layouts_info, layout_map
@@ -409,14 +519,14 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
 
 
 def inspect_pptx_template(
-    pptx_path: Path,
+    pptx_path: Path | str,
     out_dir: Path | None = None,
     school_id: str | None = None,
     name_zh: str | None = None,
     name_en: str | None = None,
     short_name: str | None = None,
 ) -> dict[str, Any]:
-    pptx_path = pptx_path.expanduser().resolve()
+    pptx_path = Path(pptx_path).expanduser().resolve()
     if not pptx_path.exists():
         raise FileNotFoundError(f"PPTX template not found: {pptx_path}")
 
