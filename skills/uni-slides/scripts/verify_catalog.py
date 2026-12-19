@@ -12,10 +12,12 @@ import concurrent.futures
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +57,28 @@ def _check_raw_url(repo: str, branch: str, raw_file: str) -> tuple[bool, str]:
         )
         found = any(line.strip() == raw_file for line in ls.stdout.splitlines())
         return (ls.returncode == 0 and found), url
+
+
+def _check_direct_url(url: str, referer: str | None = None) -> tuple[bool, str]:
+    """Verify a direct HTTPS download URL (e.g. official .edu.cn .pptx/.zip) returns valid PK zip/pptx bytes."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Range": "bytes=0-127"}
+    if referer:
+        headers["Referer"] = referer
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
+                chunk = resp.read(64)
+                if chunk.startswith(b"PK"):
+                    return True, url
+        except Exception:
+            if attempt == 0:
+                headers.pop("Range", None)
+                continue
+    return False, url
 
 
 def _check_git_repo(repo: str) -> tuple[bool, str]:
@@ -121,10 +145,15 @@ def verify_catalog(catalog_path: Path = CATALOG_PATH, check_remote: bool = False
         if "pptx" in sources:
             counts["pptx"] += 1
             spec = sources["pptx"]
-            if not spec.get("repo") or not spec.get("raw_file"):
-                errors.append(f"'{uid}': pptx source must specify repo and raw_file")
+            has_repo_spec = bool(spec.get("repo") and spec.get("raw_file"))
+            has_url_spec = bool(spec.get("url"))
+            if not (has_repo_spec or has_url_spec):
+                errors.append(f"'{uid}': pptx source must specify (repo and raw_file) or url")
             elif check_remote:
-                remote_tasks.append((uid, "pptx", (spec["repo"], spec.get("branch", "main"), spec["raw_file"])))
+                if has_repo_spec:
+                    remote_tasks.append((uid, "pptx", (spec["repo"], spec.get("branch", "main"), spec["raw_file"])))
+                else:
+                    remote_tasks.append((uid, "pptx_url", (spec["url"], spec.get("referer") or "")))
 
         if "marp" in sources:
             counts["marp"] += 1
@@ -151,6 +180,8 @@ def verify_catalog(catalog_path: Path = CATALOG_PATH, check_remote: bool = False
             try:
                 if fmt == "pptx":
                     ok, url = _check_raw_url(params[0], params[1], params[2])
+                elif fmt == "pptx_url":
+                    ok, url = _check_direct_url(params[0], params[1] or None)
                 else:
                     ok, url = _check_git_repo(params[0])
             except Exception as exc:

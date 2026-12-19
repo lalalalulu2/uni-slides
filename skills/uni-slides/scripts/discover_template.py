@@ -28,10 +28,13 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -81,18 +84,36 @@ def find_catalog_entry(query: str) -> dict[str, Any] | None:
     return None
 
 
-def _curl_download(url: str, dest: Path, timeout: int = 30) -> bool:
+def _curl_download(url: str, dest: Path, timeout: int = 30, referer: str | None = None) -> bool:
     dest.parent.mkdir(parents=True, exist_ok=True)
+    cmd = ["curl", "-fsSL", "--max-time", str(timeout), "--retry", "2", "--retry-delay", "1", "--retry-all-errors"]
+    if referer:
+        cmd += ["-e", referer]
+    cmd += [url, "-o", str(dest)]
     try:
-        proc = subprocess.run(
-            ["curl", "-fsSL", "--max-time", str(timeout), "--retry", "2", "--retry-delay", "1", "--retry-all-errors", url, "-o", str(dest)],
-            capture_output=True,
-            text=True,
-            timeout=timeout + 10,
-        )
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 10)
+        if proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256:
+            return True
     except subprocess.TimeoutExpired:
-        return False
-    return proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256
+        pass
+
+    # Fallback: Python OpenSSL urllib (handles Chinese .edu.cn TLS ciphers where macOS LibreSSL curl resets)
+    try:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
+        if referer:
+            headers["Referer"] = referer
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            data = resp.read(60_000_000)
+        if len(data) > 256:
+            dest.write_bytes(data)
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def _git_checkout_single_file(repo: str, branch: str, rel_path: str, dest: Path, timeout: int = 90) -> bool:
@@ -280,11 +301,107 @@ def _load_or_init_theme(uni_dir: Path, meta: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _normalize_potx_to_pptx(src: Path, dst: Path) -> None:
+    """Convert .potx (PowerPoint Template) to standard .pptx so python-pptx opens it cleanly.
+    If src is already a standard .pptx, copies directly."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(src, "r") as zin:
+        ct_xml = zin.read("[Content_Types].xml").decode("utf-8", errors="ignore")
+        if "presentationml.template.main+xml" not in ct_xml:
+            if src.resolve() != dst.resolve():
+                shutil.copy2(src, dst)
+            return
+        new_ct = ct_xml.replace(
+            "application/vnd.openxmlformats-officedocument.presentationml.template.main+xml",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
+        ).encode("utf-8")
+        with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename == "[Content_Types].xml":
+                    zout.writestr(item, new_ct)
+                else:
+                    zout.writestr(item, zin.read(item.filename))
+
+
+def _decode_zip_name(raw_name: str) -> str:
+    try:
+        return raw_name.encode("cp437").decode("gbk")
+    except Exception:
+        return raw_name
+
+
+def _extract_pptx_from_zip(zip_path: Path, out_pptx: Path, member_hint: str | None = None) -> bool:
+    """Extract a .pptx or .potx template from a ZIP archive and normalize to .pptx."""
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            chosen = None
+            cands = []
+            for info in zf.infolist():
+                if info.is_dir() or info.file_size < 10_000:
+                    continue
+                dec = _decode_zip_name(info.filename)
+                base = Path(dec).name
+                if base.startswith(("~$", ".")) or "__MACOSX" in dec:
+                    continue
+                if member_hint and (info.filename == member_hint or dec == member_hint or dec.endswith(member_hint)):
+                    chosen = info
+                    break
+                if dec.lower().endswith((".pptx", ".potx")):
+                    score = 0
+                    if any(k in dec.lower() for k in ("16-9", "16:9", "16_9", "宽屏")):
+                        score += 4
+                    if any(k in dec.lower() for k in ("模板", "模版", "template", "学术", "答辩")):
+                        score += 3
+                    if "4-3" in dec.lower() or "4:3" in dec.lower():
+                        score -= 3
+                    cands.append((score, info.file_size, info))
+            if chosen is None and cands:
+                cands.sort(key=lambda x: (x[0], -abs(x[1] - 2_000_000)), reverse=True)
+                chosen = cands[0][2]
+            if chosen is None:
+                return False
+            raw_tmp = out_pptx.parent / ("_extracted" + Path(chosen.filename).suffix.lower())
+            raw_tmp.write_bytes(zf.read(chosen.filename))
+            _normalize_potx_to_pptx(raw_tmp, out_pptx)
+            raw_tmp.unlink(missing_ok=True)
+            return out_pptx.exists() and out_pptx.stat().st_size > 10_000
+    except Exception:
+        return False
+
+
+def _fetch_catalog_pptx(spec: dict[str, Any], out_pptx: Path) -> bool:
+    """Fetch a catalog PPTX source from GitHub raw/partial-clone OR direct HTTPS URL (.pptx/.potx/.zip)."""
+    with tempfile.TemporaryDirectory(prefix="unislides_dl_") as td:
+        td_p = Path(td)
+        if spec.get("url"):
+            url = spec["url"]
+            ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
+            if ext not in (".pptx", ".potx", ".zip"):
+                ext = ".zip" if spec.get("archive") == "zip" else ".pptx"
+            raw_dl = td_p / f"download{ext}"
+            if not _curl_download(url, raw_dl, timeout=60, referer=spec.get("referer")):
+                return False
+        elif spec.get("repo") and spec.get("raw_file"):
+            ext = Path(spec["raw_file"]).suffix.lower() or ".pptx"
+            raw_dl = td_p / f"download{ext}"
+            if not _download_raw_github(spec["repo"], spec.get("branch", "main"), spec["raw_file"], raw_dl):
+                return False
+        else:
+            return False
+
+        if raw_dl.suffix.lower() == ".zip":
+            return _extract_pptx_from_zip(raw_dl, out_pptx, member_hint=spec.get("zip_member"))
+        try:
+            _normalize_potx_to_pptx(raw_dl, out_pptx)
+            return out_pptx.exists() and out_pptx.stat().st_size > 10_000
+        except Exception:
+            return False
+
+
 def _install_pptx_into_uni(pptx_src: Path, uni_dir: Path, theme: dict[str, Any], source_repo: str) -> dict[str, Any]:
     dst = uni_dir / "upstream" / "pptx" / "template.pptx"
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if pptx_src.resolve() != dst.resolve():
-        shutil.copy2(pptx_src, dst)
+    _normalize_potx_to_pptx(pptx_src, dst)
     inspected = inspect_pptx_template(dst, out_dir=None, school_id=theme["id"], name_zh=theme["name_zh"])
     rep = inspected["report"]
     theme["pptx"] = {
@@ -296,7 +413,8 @@ def _install_pptx_into_uni(pptx_src: Path, uni_dir: Path, theme: dict[str, Any],
     }
     if rep.get("dominant_shape_colors") and theme.get("colors", {}).get("primary") == "#1B365D":
         theme["colors"] = inspected["theme"]["colors"]
-    theme.setdefault("official_resources", {})["upstream_pptx"] = f"https://github.com/{source_repo}"
+    upstream_url = source_repo if source_repo.startswith(("http://", "https://", "user_supplied:")) else f"https://github.com/{source_repo}"
+    theme.setdefault("official_resources", {})["upstream_pptx"] = upstream_url
     return rep
 
 
@@ -655,14 +773,16 @@ def ensure_school_templates(
             spec = sources["pptx"]
             with tempfile.TemporaryDirectory(prefix="unislides_cat_pptx_") as td:
                 tmp_p = Path(td) / "template.pptx"
-                if _download_raw_github(spec["repo"], spec.get("branch", "main"), spec["raw_file"], tmp_p):
+                if _fetch_catalog_pptx(spec, tmp_p):
                     uni_dir.mkdir(parents=True, exist_ok=True)
-                    rep = _install_pptx_into_uni(tmp_p, uni_dir, theme, spec["repo"])
+                    src_label = spec.get("repo") or spec.get("url", "")
+                    rep = _install_pptx_into_uni(tmp_p, uni_dir, theme, src_label)
                     fmt_reports[fmt] = {
                         "ready": True,
                         "source": "catalog",
-                        "repo": spec["repo"],
-                        "file": spec["raw_file"],
+                        "repo": spec.get("repo"),
+                        "url": spec.get("url"),
+                        "file": spec.get("raw_file") or spec.get("zip_member"),
                         "template_kind": rep["template_kind"],
                     }
                     fetched = True

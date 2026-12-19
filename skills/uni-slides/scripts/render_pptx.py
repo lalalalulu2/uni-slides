@@ -829,8 +829,9 @@ def _render_slide_master_layout(
         right_blk = slide_ir.get("right") or {}
         use_comparison = "comparison" in layout_map and bool(left_blk.get("title") or right_blk.get("title"))
         cand_layout = pick("comparison" if use_comparison else "two_column")
-        non_meta_phs = [p for p in cand_layout.placeholders if not any(k in str(p.placeholder_format.type) for k in ("DATE", "FOOTER", "SLIDE_NUMBER", "TITLE"))]
-        if len(non_meta_phs) >= 2:
+        cand_objects = [p for p in cand_layout.placeholders if "OBJECT" in str(p.placeholder_format.type)]
+        cand_bodies = [p for p in cand_layout.placeholders if "BODY" in str(p.placeholder_format.type)]
+        if len(cand_objects) >= 2 or (not use_comparison and len(cand_objects) + len(cand_bodies) >= 2):
             slide = prs.slides.add_slide(cand_layout)
             title_ph, rest = _split_title_and_body_placeholders(slide)
             used = set()
@@ -839,12 +840,14 @@ def _render_slide_master_layout(
                 used.add(title_ph.placeholder_format.idx)
             bodies_h = sorted([p for p in rest if "BODY" in str(p.placeholder_format.type)], key=lambda p: p.left)
             objects = sorted([p for p in rest if "OBJECT" in str(p.placeholder_format.type)], key=lambda p: p.left)
-            if len(objects) >= 2:
+            col_slots = objects if len(objects) >= 2 else sorted(rest, key=lambda p: p.left)
+            if len(col_slots) >= 2:
+                has_comp_headers = use_comparison and len(objects) >= 2 and len(bodies_h) >= 2
                 for col_i, blk in enumerate((left_blk, right_blk)):
-                    if use_comparison and col_i < len(bodies_h):
+                    if has_comp_headers:
                         bodies_h[col_i].text = blk.get("title", "")
                         used.add(bodies_h[col_i].placeholder_format.idx)
-                    obj_ph = objects[col_i]
+                    obj_ph = col_slots[col_i]
                     if blk.get("chart") or blk.get("image"):
                         img_p = (
                             render_chart_png(blk["chart"], theme, cache_dir, f"s{idx+1}_col{col_i}")
@@ -863,7 +866,7 @@ def _render_slide_master_layout(
                             _remove_shape(obj_ph)
                             continue
                     items: list[Any] = []
-                    if not use_comparison and blk.get("title"):
+                    if not has_comp_headers and blk.get("title"):
                         items.append({"label": blk["title"], "text": ""})
                     if blk.get("text"):
                         items.append(blk["text"])
@@ -874,8 +877,12 @@ def _render_slide_master_layout(
                     used.add(obj_ph.placeholder_format.idx)
                 _remove_unused_placeholders(slide, used)
                 return slide
+            # Safety net: never leave an orphan half-built slide if placeholder types didn't split cleanly
+            _populate_plain_body(slide, slide_ir, idx, theme, ir_dir, cache_dir, (0.64, 1.38, w_in - 1.28, h_in - 2.08))
+            _remove_unused_placeholders(slide, used)
+            return slide
 
-    # 6. Figure -> native `两栏内容` when layout has 2 object slots
+    # 6. Figure -> native `两栏内容` when layout has 2 body/object slots
     if role == "figure":
         fig = slide_ir.get("figure") or {}
         takeaways = fig.get("takeaways", [])
@@ -886,8 +893,8 @@ def _render_slide_master_layout(
         )
         if takeaways and "two_column" in layout_map:
             cand_layout = pick("two_column")
-            non_meta_phs = [p for p in cand_layout.placeholders if not any(k in str(p.placeholder_format.type) for k in ("DATE", "FOOTER", "SLIDE_NUMBER", "TITLE"))]
-            if len(non_meta_phs) >= 2:
+            cand_slots = [p for p in cand_layout.placeholders if any(k in str(p.placeholder_format.type) for k in ("BODY", "OBJECT", "PICTURE"))]
+            if len(cand_slots) >= 2:
                 slide = prs.slides.add_slide(cand_layout)
                 title_ph, rest = _split_title_and_body_placeholders(slide)
                 used = set()
@@ -911,6 +918,9 @@ def _render_slide_master_layout(
                     used.add(right_ph.placeholder_format.idx)
                     _remove_unused_placeholders(slide, used)
                     return slide
+                _populate_plain_body(slide, slide_ir, idx, theme, ir_dir, cache_dir, (0.64, 1.38, w_in - 1.28, h_in - 2.08))
+                _remove_unused_placeholders(slide, used)
+                return slide
 
     # 7. Table / Formula / Two-column-on-single-canvas / Fallback -> native title_only or content layout bounds
     target_role = "title_only" if "title_only" in layout_map else "content"

@@ -136,9 +136,14 @@
         "北理"
       ],
       "primary_color": "#00693E",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
-        "beamer_collection_code": "BIT"
+        "beamer_collection_code": "BIT",
+        "pptx": {
+          "repo": "luoming483/BIT_group_meeting_report",
+          "branch": "main",
+          "raw_file": "北理工模板_mini.pptx"
+        }
       }
     },
     {
@@ -176,9 +181,12 @@
         "北师"
       ],
       "primary_color": "#003B7E",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
-        "beamer_collection_code": "BNU"
+        "beamer_collection_code": "BNU",
+        "pptx": {
+          "url": "https://kydtl.bnu.edu.cn/docs/2023-05/dac49c3f29ed4104a6fe4a729f4a09d6.pptx"
+        }
       }
     },
     {
@@ -466,9 +474,14 @@
         "ECNU"
       ],
       "primary_color": "#A41F35",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
-        "beamer_collection_code": "ECNU"
+        "beamer_collection_code": "ECNU",
+        "pptx": {
+          "repo": "HFY-aa/ecnu-ppt-style",
+          "branch": "main",
+          "raw_file": "assets/templates/版面1-PPT1-师大红.pptx"
+        }
       }
     },
     {
@@ -695,13 +708,18 @@
         "华中大"
       ],
       "primary_color": "#004C97",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "fusang991/hust-beamer",
           "main_sty": "beamerthemehust.sty"
         },
-        "beamer_collection_code": "HUST"
+        "beamer_collection_code": "HUST",
+        "pptx": {
+          "repo": "Nuyoahwjl/HUST-CS",
+          "branch": "main",
+          "raw_file": "华科PPT模板/华中科技大学.pptx"
+        }
       }
     },
     {
@@ -747,9 +765,9 @@
       "pptx_availability": "public",
       "sources": {
         "pptx": {
-          "repo": "Han-0107/Marp_CSU",
-          "branch": "master",
-          "raw_file": "Slides.pptx"
+          "repo": "Jinyong-Li/CSU-Courses",
+          "branch": "main",
+          "raw_file": "PPT模板/【1】中南大学PPT-中国红.pptx"
         },
         "beamer_collection_code": "CSU"
       }
@@ -865,13 +883,18 @@
         "UESTC"
       ],
       "primary_color": "#004098",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "wangzhengren/UESTC_Beamer",
           "main_sty": "UESTC.sty"
         },
-        "beamer_collection_code": "UESTC"
+        "beamer_collection_code": "UESTC",
+        "pptx": {
+          "repo": "pyzw618/uestc-create",
+          "branch": "main",
+          "raw_file": "assets/slides/templates/成电 官方 蓝.pptx"
+        }
       }
     },
     {
@@ -1027,8 +1050,14 @@
         "BJUT"
       ],
       "primary_color": "#0082C8",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "bjut-swift/BJUT-PPT-template",
+          "branch": "master",
+          "raw_file": "BJUT幻灯片模板（16：9）.potx"
+        }
+      }
     },
     {
       "id": "ustb",
@@ -1064,8 +1093,14 @@
         "BUCT"
       ],
       "primary_color": "#00539B",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "BUCTBASE/BUCTBASE",
+          "branch": "master",
+          "raw_file": "毕业答辩/2019北化毕业答辩PPT模板/模板5-设计人：董徐诗瑶、王亦若(理工学术风).pptx"
+        }
+      }
     },
     {
       "id": "bupt",
@@ -1079,8 +1114,14 @@
         "BUPT"
       ],
       "primary_color": "#004B97",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "JiulongWang/BUPTGranguationPowerPointTemplate",
+          "branch": "master",
+          "raw_file": "【模板】北邮本科毕设答辩模板.pptx"
+        }
+      }
     },
     {
       "id": "bjfu",
@@ -1168,8 +1209,14 @@
         "CUFE"
       ],
       "primary_color": "#003B7B",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "cufe-courses/CUFE_Courses",
+          "branch": "main",
+          "raw_file": "docs/中财模版/中财PPT模版/中财PPT模板-中财蓝.pptx"
+        }
+      }
     },
     {
       "id": "uibe",
@@ -1337,8 +1384,12 @@
         "HEBUT"
       ],
       "primary_color": "#004B97",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "url": "https://see.hebut.edu.cn/docs/2020-03/20200326115735041330.pptx"
+        }
+      }
     },
     {
       "id": "tyut",
@@ -1431,8 +1482,13 @@
         "NENU"
       ],
       "primary_color": "#004B8D",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "url": "https://gpes.nenu.edu.cn/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=1576122342&wbfileid=7F0226882F3EB150F056029FE0D15CE9",
+          "referer": "https://gpes.nenu.edu.cn/info/1090/1330.htm"
+        }
+      }
     },
     {
       "id": "hrbeu",
@@ -1447,8 +1503,14 @@
         "HRBEU"
       ],
       "primary_color": "#003F88",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "IpinZhu/es-ppt-skill",
+          "branch": "master",
+          "raw_file": "templates/template.pptx"
+        }
+      }
     },
     {
       "id": "neau",
@@ -1495,8 +1557,12 @@
         "ECUST"
       ],
       "primary_color": "#004B8D",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "url": "https://bs.ecust.edu.cn/api/file/download?fileId=474929766137859&forced=Y"
+        }
+      }
     },
     {
       "id": "dhu",
@@ -1510,8 +1576,16 @@
         "DHU"
       ],
       "primary_color": "#9B0000",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "url": "https://www.dhu.edu.cn/_upload/article/files/34/ab/65a7836c4423902b941c00ac93ce/5609a33b-aae0-4dfc-9526-3f8d81b9ea4f.pptx"
+        },
+        "beamer": {
+          "repo": "3000ye/dhuBeamer",
+          "main_sty": "resume/dhuBeamer.sty"
+        }
+      }
     },
     {
       "id": "sisu",
@@ -1525,8 +1599,12 @@
         "SISU"
       ],
       "primary_color": "#004B97",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "url": "https://ohr.shisu.edu.cn/_upload/article/files/37/b3/4fc1332b4fcfa3554477c75c66cd/15378903-4915-415a-8a3c-71a6972fbfb0.pptx"
+        }
+      }
     },
     {
       "id": "sufe",
@@ -1620,8 +1698,12 @@
         "NUAA"
       ],
       "primary_color": "#00468C",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "url": "http://msc.nuaa.edu.cn/_upload/article/files/c3/31/e2ece0d2422e8b9216bdd1115a2a/c8283c8d-30fb-430f-95d7-a08cce18d89c.pptx"
+        }
+      }
     },
     {
       "id": "njust",
@@ -1894,8 +1976,18 @@
         "WHUT"
       ],
       "primary_color": "#004A8F",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "TZUKWAN/wut-ppt",
+          "branch": "main",
+          "raw_file": "assets/template.pptx"
+        },
+        "beamer": {
+          "repo": "LiUzHiAn/BeamerTemplateWHUT",
+          "main_sty": "beamerthemewhut.sty"
+        }
+      }
     },
     {
       "id": "cug",
@@ -2015,8 +2107,14 @@
         "JNU"
       ],
       "primary_color": "#004B8D",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "LiGonghao3/jnu-academic-skills",
+          "branch": "main",
+          "raw_file": "templates/暨大PPT模板4-蓝色简约.pptx"
+        }
+      }
     },
     {
       "id": "scnu",
@@ -2104,11 +2202,16 @@
         "SICAU"
       ],
       "primary_color": "#00693E",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "xiao-yuling/SICAU-Beamer",
           "main_sty": "SICAUBeamer.sty"
+        },
+        "pptx": {
+          "repo": "OpensourceHU/SICAU_theme_PPT",
+          "branch": "main",
+          "raw_file": "顶边16-9.pptx"
         }
       }
     },

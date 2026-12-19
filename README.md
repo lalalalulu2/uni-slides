@@ -30,10 +30,10 @@
 2. **完整适配中国全部 985 / 211 高校（共 116 所：39 所 985 + 76 所 211 + 中国科学院大学）**
    - **6 所核心高校全格式深度验证**：清华（`THU-PPT-Theme` + `THUslides` + `THU-Beamer-Theme`）、北大（`pku-academic-ppt` + `PKUSimple` + `PKU-Beamer-Theme`）、浙大（`ZJU_Slide` + `zju.css` + `ZJU-Beamer-Template`）、复旦（`FudanPPT` + `FDUBlue` + `Fudan-beamer`）、上交（交大文明办`诗意校园-2023赤霞银珠` + `Marp_SJTU_theme` + `SJTUBeamer`）、中科大（`ustc-ppt-template` + 校园底图 Marp + `ustcbeamer`）。
    - **全部 116 所 985/211 高校远程验活索引**：
-     - **30 所高校**已接入公开可直拉的真实 `.pptx` 模板（清北浙复交科、北航、南开、大工、吉大、哈工大、同济、东南、厦大、湖大、中南、中山、华工、川大、西交、北交、北林、上大、河海、合工大、郑大、地大武汉、华农、西电、国科大等）；
-     - **60 所高校**（含 **39/39 全部 985 高校**）已接入真实 LaTeX Beamer 模板；
+     - **49 所高校**已接入公开可直拉的真实 `.pptx` / `.potx` 模板（涵盖 **25/39 所 985 高校** + **23/76 所 211 高校** + 中国科学院大学：清北浙复交科、华科、电子科大、华东师大、北理、北师大、北航、南开、大工、吉大、哈工大、同济、东南、厦大、湖大、中南、中山、华工、川大、西交、北邮、北工大、北化、央财、北交、北林、上大、华理、东华、上外、南航、河海、合工大、河北工大、东北师大、哈工程、郑大、武理、地大武汉、华农、暨大、川农、西电、国科大，来源涵盖开源 GitHub 仓库与高校官网 `.edu.cn` 直链）；
+     - **62 所高校**（含 **39/39 全部 985 高校**）已接入真实 LaTeX Beamer 模板；
      - **10 所高校**已接入真实 Marp HTML 主题；
-     - **其余 86 所官方 `.pptx` 仅在内网发布的高校**：精准标注 `intranet_only`，当同学请求 `.pptx` 时**不会瞎造 AI 模板**，而是立刻提示同学把本校 `.pptx` 模板发给 Agent 一次，并用 `--save-school` 永久缓存到 `~/.cache/uni-slides/`，以后直接报学校名即可复用！
+     - **其余 67 所官方 `.pptx` 仅在内网/验证门户发布的高校**：精准标注 `intranet_only`，当同学请求 `.pptx` 时**不会瞎造 AI 模板**，而是立刻提示同学把本校 `.pptx` 模板发给 Agent 一次，并用 `--save-school` 永久缓存到 `~/.cache/uni-slides/`，以后直接报学校名即可复用！
    - **自动链接健康巡检**：内置 [`verify_catalog.py`](./skills/uni-slides/scripts/verify_catalog.py) 与 GitHub Actions 每周定时验活。
 
 3. **三大格式零魔改渲染引擎**
@@ -82,11 +82,11 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
 # 对内网才提供官方 .pptx 的高校：导入一次并永久记住，以后只需报学校名！
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/course_report.ir.json \
-  --school "中央财经大学" \
-  --template ./cufe_official.pptx \
+  --school "中国人民大学" \
+  --template ./ruc_official.pptx \
   --save-school \
   --formats pptx \
-  --out ./cufe_report
+  --out ./ruc_report
 
 # 查看全部 116 所高校索引 / 远程验活全部上游链接
 uv run ~/.gemini/config/skills/uni-slides/scripts/discover_template.py --list-catalog
