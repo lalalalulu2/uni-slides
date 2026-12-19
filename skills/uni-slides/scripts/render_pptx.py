@@ -707,6 +707,10 @@ def _render_slide_master_layout(
         used: set[int] = set()
 
         if role == "cover":
+            if title_ph is None and not bodies and orig_cover_slide is not None:
+                # Cloned cover authored with free textboxes rather than SlideLayout placeholders (e.g. MUC/AHU/SNNU)
+                _fill_cloned_cover(slide, slide_ir, meta, 1)
+                return slide
             title_txt = slide_ir.get("title") or meta.get("title", "")
             author_line = meta.get("author", "") + (f"（指导教师：{meta['advisor']}）" if meta.get("advisor") else "")
             meta_line = " · ".join(p for p in [meta.get("affiliation", ""), meta.get("date", "")] if p)
@@ -1188,7 +1192,20 @@ def _fill_cloned_cover(slide: Any, slide_ir: dict[str, Any], meta: dict[str, Any
             _replace_text_preserve_style(sh, f"汇报人：{author}" if author else "")
             author_done = True
             continue
-        if re.fullmatch(r"[xX×_—\-·\s]{4,}", txt) and _get_shape_font_sz(sh) >= 2600 and not title_done:
+        if not title_done and (
+            (re.fullmatch(r"[xX×_—\-·\s]{4,}", txt) and _get_shape_font_sz(sh) >= 2600)
+            or (
+                re.search(r"xxx", txt, re.IGNORECASE)
+                and (_get_shape_font_sz(sh) >= 2600 or re.search(r"设计|研究|实现|题目|标题|论文|汇报|报告|模板", txt))
+                and not re.search(r"汇报人|答辩人|姓名|导师|指导教师|学号|学院|班级|专业", txt)
+            )
+        ):
+            if (sh.width / 914400.0) < 9.5 and len(title) > 12:
+                target_w = Inches(10.8)
+                delta = target_w - sh.width
+                sh.left = max(Inches(0.6), int(sh.left - delta / 2))
+                sh.width = target_w
+                box_w_pt = 10.8 * 72.0
             _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt)
             title_done = True
             continue

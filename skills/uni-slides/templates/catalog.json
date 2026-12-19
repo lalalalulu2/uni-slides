@@ -208,9 +208,14 @@
         "MUC"
       ],
       "primary_color": "#8E191B",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
-        "beamer_collection_code": "MUC"
+        "beamer_collection_code": "MUC",
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-TOP55/1-55/中央民族大学-画生-汇报答辩通用PPT模板.pptx"
+        }
       }
     },
     {
@@ -312,13 +317,18 @@
         "NEU"
       ],
       "primary_color": "#003B7E",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "zhouyanasd/NEU-Beamer-Slide",
           "main_sty": "ccnu.sty"
         },
-        "beamer_collection_code": "NEU"
+        "beamer_collection_code": "NEU",
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-优秀奖/优秀奖/东北大学-陈琦-印象PPT模板.pptx"
+        }
       }
     },
     {
@@ -711,13 +721,18 @@
         "WHU"
       ],
       "primary_color": "#115740",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "xinchen13/WHU-Beamer-Theme",
           "main_sty": "whu.sty"
         },
-        "beamer_collection_code": "WHU"
+        "beamer_collection_code": "WHU",
+        "pptx": {
+          "repo": "roll-jie/WHU_THESIS",
+          "branch": "main",
+          "raw_file": "whu_thesis.pptx"
+        }
       }
     },
     {
@@ -936,13 +951,18 @@
         "CQU"
       ],
       "primary_color": "#0055A5",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "Will-hxw/CQU-Beamer-LaTeXPPT",
           "main_sty": "cqu.sty"
         },
-        "beamer_collection_code": "CQU"
+        "beamer_collection_code": "CQU",
+        "pptx": {
+          "url": "https://github.com/Zhaoyihang-PRC/cqu-ppt-skill/releases/download/v1.1.0/CQU-PPT-Skill-LayoutOnly-Windows-v1.1.0.zip",
+          "archive": "zip",
+          "zip_member": "CQU_PPT_LayoutOnly_Windows_v1.1.0/skills/cqu-academic-ppt/assets/templates/重大红色PPT模板.pptx"
+        }
       }
     },
     {
@@ -986,13 +1006,18 @@
         "NPU"
       ],
       "primary_color": "#003F88",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "ruiguoz/NWPU-BEAMER",
           "main_sty": "nwpubeamer.sty"
         },
-        "beamer_collection_code": "NPU"
+        "beamer_collection_code": "NPU",
+        "pptx": {
+          "repo": "Drunk-guardian/Nwpu-Ppt",
+          "branch": "main",
+          "raw_file": "assets/西北工业大学模版.pptx"
+        }
       }
     },
     {
@@ -1225,11 +1250,16 @@
         "CUC"
       ],
       "primary_color": "#0058A3",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "TheoCUC/Beamer_CUC",
           "main_sty": "CUCStyle.sty"
+        },
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-TOP55/1-55/中国传媒大学-黄诗雅-汇报答辩PPT模板.pptx"
         }
       }
     },
@@ -1476,8 +1506,14 @@
         "IMU"
       ],
       "primary_color": "#005BAC",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-优秀奖/优秀奖/内蒙古大学-赵阳-清新答辩PPT模板.pptx"
+        }
+      }
     },
     {
       "id": "lnu",
@@ -1611,8 +1647,14 @@
         "NEFU"
       ],
       "primary_color": "#006B3C",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-优秀奖/优秀奖/东北林业大学-丁祥龙-PPT模板.pptx"
+        }
+      }
     },
     {
       "id": "ecust",
@@ -1752,11 +1794,16 @@
         "SUDA"
       ],
       "primary_color": "#A6192E",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "ymliucs/SUDA-Beamer-Theme",
           "main_sty": "suda.sty"
+        },
+        "pptx": {
+          "repo": "Wechsels/Full-Guide-of-CCCEMS-Soochow-University",
+          "branch": "main",
+          "raw_file": "docs/材化部资料/课程PPT汇报模板/苏州大学PPT模板/PPT模板/苏州大学模板-3.pptx"
         }
       }
     },
@@ -1936,8 +1983,14 @@
         "AHU"
       ],
       "primary_color": "#004B8D",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-优秀奖/优秀奖/安徽大学-杨雁云-答辩通用PPT模板.pptx"
+        }
+      }
     },
     {
       "id": "hfut",
@@ -1978,11 +2031,16 @@
         "FZU"
       ],
       "primary_color": "#9B0000",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "yJader/FZU-SINTEF-Beamer-Template",
           "main_sty": "beamerthemesintef.sty"
+        },
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-优秀奖/优秀奖/福州大学-李颖诗-PPT模板.pptx"
         }
       }
     },
@@ -2265,8 +2323,14 @@
         "HAINANU"
       ],
       "primary_color": "#005BAC",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-优秀奖/优秀奖/海南大学-蔡颖男-答辩通用PPT模板.pptx"
+        }
+      }
     },
     {
       "id": "swu",
@@ -2329,11 +2393,16 @@
         "SWJTU"
       ],
       "primary_color": "#004A8F",
-      "pptx_availability": "intranet_only",
+      "pptx_availability": "public",
       "sources": {
         "beamer": {
           "repo": "Solar-WU/SWJTU_Slides_Template",
           "main_sty": "swjtu.sty"
+        },
+        "pptx": {
+          "repo": "kakasearch/SWJTU_Graduation",
+          "branch": "main",
+          "raw_file": "6_PPT汇报/【PPT模板】学校PPT模板/工作汇报通用型/交大ppt模板-1.pptx"
         }
       }
     },
@@ -2386,8 +2455,14 @@
         "YNU"
       ],
       "primary_color": "#004B8D",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "zhangmw123/academic-ppt-skill",
+          "branch": "main",
+          "raw_file": "assets/templates/云大答辩PPT-蓝色款.pptx"
+        }
+      }
     },
     {
       "id": "utibet",
@@ -2477,8 +2552,14 @@
         "SNNU"
       ],
       "primary_color": "#8E191B",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "hornhuang/ppt_themes",
+          "branch": "main",
+          "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-TOP55/1-55/陕西师范大学-李楠-亚克力模板.pptx"
+        }
+      }
     },
     {
       "id": "fmmu",
@@ -2495,8 +2576,16 @@
         "AFMU"
       ],
       "primary_color": "#003B7B",
-      "pptx_availability": "intranet_only",
-      "sources": {}
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "url": "https://www.fmmu.edu.cn/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=1032281859&wbfileid=13060602",
+          "referer": "https://www.fmmu.edu.cn/tongzhi/info/1139/27107.htm",
+          "archive": "rar",
+          "rar_member": "空军军医大学ppt模板及攻略/1.pptx",
+          "rar_prefix_mb": 25
+        }
+      }
     },
     {
       "id": "qhu",

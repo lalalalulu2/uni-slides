@@ -454,21 +454,102 @@ def _extract_pptx_from_remote_zip(
         return False
 
 
+def _extract_pptx_from_rar(rar_path: Path, out_pptx: Path, member_hint: str | None = None) -> bool:
+    """Extract a .pptx or .potx from a .rar archive using system bsdtar/tar, unar, or 7z."""
+    tar_bin = shutil.which("bsdtar")
+    if not tar_bin:
+        cand = shutil.which("tar")
+        if cand:
+            ver = subprocess.run([cand, "--version"], capture_output=True, text=True, timeout=5)
+            if "bsdtar" in (ver.stdout + ver.stderr).lower() or "libarchive" in (ver.stdout + ver.stderr).lower():
+                tar_bin = cand
+    unar_bin = shutil.which("unar")
+    sevenz_bin = shutil.which("7z")
+    if not (tar_bin or unar_bin or sevenz_bin):
+        return False
+
+    with tempfile.TemporaryDirectory(prefix="unislides_rar_") as td:
+        td_p = Path(td)
+        if tar_bin:
+            cmd = [tar_bin, "-xf", str(rar_path), "-C", str(td_p)]
+            if member_hint:
+                cmd.append(member_hint)
+            subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        elif unar_bin:
+            subprocess.run([unar_bin, "-f", "-o", str(td_p), str(rar_path)], capture_output=True, text=True, timeout=60)
+        elif sevenz_bin:
+            cmd = [sevenz_bin, "x", "-y", f"-o{td_p}", str(rar_path)]
+            if member_hint:
+                cmd.append(member_hint)
+            subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+
+        cands = [
+            p for p in td_p.rglob("*")
+            if p.is_file() and p.suffix.lower() in (".pptx", ".potx")
+            and not p.name.startswith(("~$", ".")) and p.stat().st_size > 10_000
+        ]
+        if not cands:
+            return False
+        chosen = cands[0]
+        if member_hint:
+            for c in cands:
+                if c.as_posix().endswith(member_hint) or c.name == Path(member_hint).name:
+                    chosen = c
+                    break
+        try:
+            with zipfile.ZipFile(chosen, "r") as zf:
+                if "ppt/presentation.xml" not in zf.namelist():
+                    return False
+            _normalize_potx_to_pptx(chosen, out_pptx)
+            return out_pptx.exists() and out_pptx.stat().st_size > 10_000
+        except Exception:
+            return False
+
+
+def _download_range_prefix(url: str, dest: Path, max_bytes: int, referer: str | None = None, timeout: int = 45) -> bool:
+    """Download only the first max_bytes via HTTP 206 Range (for streaming RAR first-member extraction)."""
+    try:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        ctx.options |= getattr(ssl, "OP_IGNORE_UNEXPECTED_EOF", 0)
+        headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Range": f"bytes=0-{max_bytes - 1}"}
+        if referer:
+            headers["Referer"] = referer
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            data = resp.read(max_bytes)
+        if len(data) > 1024:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def _fetch_catalog_pptx(spec: dict[str, Any], out_pptx: Path) -> bool:
-    """Fetch a catalog PPTX source from GitHub raw/partial-clone OR direct HTTPS URL (.pptx/.potx/.zip)."""
+    """Fetch a catalog PPTX source from GitHub raw/partial-clone OR direct HTTP/HTTPS URL (.pptx/.potx/.zip/.rar)."""
     with tempfile.TemporaryDirectory(prefix="unislides_dl_") as td:
         td_p = Path(td)
         if spec.get("url"):
             url = spec["url"]
             ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
-            if ext not in (".pptx", ".potx", ".zip"):
-                ext = ".zip" if spec.get("archive") == "zip" else ".pptx"
+            if ext not in (".pptx", ".potx", ".zip", ".rar"):
+                arch = spec.get("archive")
+                ext = f".{arch}" if arch in ("zip", "rar") else ".pptx"
             if ext == ".zip":
                 if _extract_pptx_from_remote_zip(
                     url, out_pptx, member_hint=spec.get("zip_member"), referer=spec.get("referer")
                 ):
                     return True
             raw_dl = td_p / f"download{ext}"
+            if ext == ".rar" and spec.get("rar_prefix_mb"):
+                if _download_range_prefix(
+                    url, raw_dl, int(spec["rar_prefix_mb"]) * 1_000_000, referer=spec.get("referer")
+                ):
+                    if _extract_pptx_from_rar(raw_dl, out_pptx, member_hint=spec.get("rar_member") or spec.get("zip_member")):
+                        return True
             if not _curl_download(url, raw_dl, timeout=120, referer=spec.get("referer")):
                 return False
         elif spec.get("repo") and spec.get("raw_file"):
@@ -481,6 +562,8 @@ def _fetch_catalog_pptx(spec: dict[str, Any], out_pptx: Path) -> bool:
 
         if raw_dl.suffix.lower() == ".zip":
             return _extract_pptx_from_zip(raw_dl, out_pptx, member_hint=spec.get("zip_member"))
+        if raw_dl.suffix.lower() == ".rar":
+            return _extract_pptx_from_rar(raw_dl, out_pptx, member_hint=spec.get("rar_member") or spec.get("zip_member"))
         try:
             _normalize_potx_to_pptx(raw_dl, out_pptx)
             return out_pptx.exists() and out_pptx.stat().st_size > 10_000

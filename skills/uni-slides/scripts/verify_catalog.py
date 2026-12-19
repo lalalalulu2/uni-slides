@@ -59,8 +59,42 @@ def _check_raw_url(repo: str, branch: str, raw_file: str) -> tuple[bool, str]:
         return (ls.returncode == 0 and found), url
 
 
-def _check_direct_url(url: str, referer: str | None = None) -> tuple[bool, str]:
-    """Verify a direct HTTP/HTTPS download URL (e.g. official .edu.cn .pptx/.zip) returns valid PK zip/pptx bytes."""
+def _check_repo_files_batch(repo: str, branch: str, files: list[tuple[str, str]]) -> list[dict[str, str]]:
+    """Verify one or more files in a single GitHub (repo, branch) via ONE blobless clone."""
+    failures: list[dict[str, str]] = []
+    with tempfile.TemporaryDirectory(prefix="unislides_chk_") as td:
+        p = subprocess.run(
+            [
+                "git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout",
+                "--branch", branch, f"https://github.com/{repo}.git", td,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=GIT_ENV,
+        )
+        if p.returncode != 0:
+            for uid, raw_file in files:
+                enc = "/".join(urllib.parse.quote(seg) for seg in raw_file.split("/"))
+                failures.append({"school": uid, "format": "pptx", "url": f"https://github.com/{repo}/blob/{branch}/{enc}"})
+            return failures
+        ls = subprocess.run(
+            ["git", "-C", td, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            env=GIT_ENV,
+        )
+        present = {line.strip() for line in ls.stdout.splitlines() if line.strip()}
+        for uid, raw_file in files:
+            if ls.returncode != 0 or raw_file not in present:
+                enc = "/".join(urllib.parse.quote(seg) for seg in raw_file.split("/"))
+                failures.append({"school": uid, "format": "pptx", "url": f"https://github.com/{repo}/blob/{branch}/{enc}"})
+    return failures
+
+
+def _check_direct_url(url: str, referer: str | None = None, archive: str | None = None) -> tuple[bool, str]:
+    """Verify a direct HTTP/HTTPS download URL returns valid PK (zip/pptx) or Rar! (rar) bytes."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -68,12 +102,13 @@ def _check_direct_url(url: str, referer: str | None = None) -> tuple[bool, str]:
     headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Range": "bytes=0-127"}
     if referer:
         headers["Referer"] = referer
+    expected_magic = b"Rar!" if archive == "rar" else b"PK"
     for attempt in range(2):
         try:
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
                 chunk = resp.read(64)
-                if chunk.startswith(b"PK"):
+                if chunk.startswith(expected_magic):
                     return True, url
         except Exception:
             if attempt == 0:
@@ -106,6 +141,7 @@ def verify_catalog(
     remote_failures: list[dict[str, str]] = []
     edu_cn_warnings: list[dict[str, str]] = []
     remote_tasks: list[tuple[str, str, tuple[str, ...]]] = []
+    github_pptx_groups: dict[tuple[str, str], list[tuple[str, str]]] = {}
     seen_ids: set[str] = set()
     counts = {
         "total": len(unis),
@@ -158,9 +194,9 @@ def verify_catalog(
                 errors.append(f"'{uid}': pptx source must specify (repo and raw_file) or url")
             elif check_remote:
                 if has_repo_spec:
-                    remote_tasks.append((uid, "pptx", (spec["repo"], spec.get("branch", "main"), spec["raw_file"])))
+                    github_pptx_groups.setdefault((spec["repo"], spec.get("branch", "main")), []).append((uid, spec["raw_file"]))
                 else:
-                    remote_tasks.append((uid, "pptx_url", (spec["url"], spec.get("referer") or "")))
+                    remote_tasks.append((uid, "pptx_url", (spec["url"], spec.get("referer") or "", spec.get("archive") or "")))
 
         if "marp" in sources:
             counts["marp"] += 1
@@ -181,23 +217,26 @@ def verify_catalog(
         if "beamer_collection_code" in sources:
             counts["beamer_collection"] += 1
 
-    if check_remote and remote_tasks:
-        def _run_check(task: tuple[str, str, tuple[str, ...]]) -> dict[str, str] | None:
+    if check_remote and (remote_tasks or github_pptx_groups):
+        def _run_check(task: tuple[str, str, tuple[str, ...]]) -> list[dict[str, str]]:
             uid, fmt, params = task
             try:
-                if fmt == "pptx":
-                    ok, url = _check_raw_url(params[0], params[1], params[2])
-                elif fmt == "pptx_url":
-                    ok, url = _check_direct_url(params[0], params[1] or None)
+                if fmt == "pptx_batch":
+                    return _check_repo_files_batch(params[0], params[1], github_pptx_groups[(params[0], params[1])])
+                if fmt == "pptx_url":
+                    ok, url = _check_direct_url(params[0], params[1] or None, params[2] or None)
                 else:
                     ok, url = _check_git_repo(params[0])
             except Exception as exc:
-                return {"school": uid, "format": fmt, "url": f"{params[0]} ({exc})"}
-            return None if ok else {"school": uid, "format": fmt, "url": url}
+                return [{"school": uid, "format": fmt, "url": f"{params[0]} ({exc})"}]
+            return [] if ok else [{"school": uid, "format": fmt, "url": url}]
 
+        all_tasks = list(remote_tasks) + [
+            (repo, "pptx_batch", (repo, br)) for (repo, br) in github_pptx_groups
+        ]
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-            for fail in ex.map(_run_check, remote_tasks):
-                if fail is not None:
+            for fails in ex.map(_run_check, all_tasks):
+                for fail in fails:
                     if soft_cn_edu and fail["format"] == "pptx_url" and ".edu.cn" in fail["url"]:
                         edu_cn_warnings.append(fail)
                     else:

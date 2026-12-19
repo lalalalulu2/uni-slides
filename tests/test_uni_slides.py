@@ -207,7 +207,7 @@ def test_verify_catalog_offline_and_slim_skill_dir() -> None:
     assert res["coverage"]["total"] >= 116
     assert res["coverage"]["tier_985"] == 39
     assert res["coverage"]["tier_211"] == 76
-    assert res["coverage"]["pptx"] >= 75
+    assert res["coverage"]["pptx"] >= 91
     assert res["coverage"]["marp"] >= 10
     assert res["coverage"]["beamer"] >= 54
 
@@ -222,33 +222,33 @@ def test_intranet_school_prompts_user_and_save_school_persists(monkeypatch, tmp_
     custom_cache = tmp_path / "user_cache"
     monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(custom_cache))
 
-    # 1. WHU (武汉大学) has pptx_availability='intranet_only' -> immediate user prompt
-    disc = ensure_school_templates("武汉大学", ["pptx"], auto_fetch=True, search_github=True)
-    assert disc["school_id"] == "whu"
+    # 1. LZU (兰州大学) has pptx_availability='intranet_only' -> immediate user prompt
+    disc = ensure_school_templates("兰州大学", ["pptx"], auto_fetch=True, search_github=True)
+    assert disc["school_id"] == "lzu"
     assert disc["requires_user_template"] is True
     assert disc["formats"]["pptx"]["ready"] is False
     assert disc["formats"]["pptx"]["source"] == "intranet_only"
     assert "请直接发送" in disc["formats"]["pptx"]["user_prompt"]
 
     # 2. User sends their school's official .pptx once with save_school=True
-    mock_whu = _make_mock_university_pptx(tmp_path / "whu_official.pptx", tmp_path / "whu_logo.png")
+    mock_lzu = _make_mock_university_pptx(tmp_path / "lzu_official.pptx", tmp_path / "lzu_logo.png")
     report = build_deck(
         ir_path=EXAMPLES_DIR / "course_report.ir.json",
-        out_dir=tmp_path / "whu_out",
+        out_dir=tmp_path / "lzu_out",
         formats=["pptx"],
-        school="武汉大学",
-        pptx_template=mock_whu,
+        school="兰州大学",
+        pptx_template=mock_lzu,
         auto_fetch=False,
         save_school=True,
     )
     assert report["ok"] is True
     assert report["saved_school_cache"]["saved"] is True
-    assert report["saved_school_cache"]["school_id"] == "whu"
-    assert (custom_cache / "universities" / "whu" / "upstream" / "pptx" / "template.pptx").exists()
+    assert report["saved_school_cache"]["school_id"] == "lzu"
+    assert (custom_cache / "universities" / "lzu" / "upstream" / "pptx" / "template.pptx").exists()
 
-    # 3. Next time user only says "武大" -> instant local cache hit, no upload needed!
-    disc2 = ensure_school_templates("武大", ["pptx"], auto_fetch=False)
-    assert disc2["school_id"] == "whu"
+    # 3. Next time user only says "兰大" -> instant local cache hit, no upload needed!
+    disc2 = ensure_school_templates("兰大", ["pptx"], auto_fetch=False)
+    assert disc2["school_id"] == "lzu"
     assert disc2["formats"]["pptx"]["ready"] is True
     assert disc2["formats"]["pptx"]["source"] == "local_cache"
 
