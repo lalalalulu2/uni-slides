@@ -1,95 +1,154 @@
-# `uni-slides` — 报出学校名 + 格式，直接套用真实高校模板做 PPT 的 Agent Skill
+<div align="center">
+
+# 🎓 uni-slides
+
+### 报出学校名 + 格式，直接套用本校真实模板做 PPT —— 彻底告别“AI 味”
 
 [![CI & Catalog Health](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml/badge.svg)](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml)
+[![985 Coverage](https://img.shields.io/badge/985%20覆盖-37%2F39%20(94.9%25)-660874.svg)](./docs/UNIVERSITIES.md)
+[![Public Templates](https://img.shields.io/badge/公开直用-91%2F116%20所高校-00693E.svg)](./docs/UNIVERSITIES.md)
+[![Formats](https://img.shields.io/badge/格式-PPTX%20%C2%B7%20HTML%20%C2%B7%20LaTeX-1B4F9C.svg)](#quickstart)
+[![Skill Size](https://img.shields.io/badge/Skill%20体积-~500%20KB-E67E22.svg)](#architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Universities](https://img.shields.io/badge/985%2F211%20Coverage-116%20Schools-660874.svg)](./skills/uni-slides/templates/catalog.json)
-[![Skill Size](https://img.shields.io/badge/Skill%20Size-~400%20KB-00693E.svg)](./skills/uni-slides)
 
-面向大学生的开源跨平台 AI Agent Skill（原生兼容 **Antigravity / Claude Code / Codex / Cursor**）。
+兼容 **Claude Code · Antigravity · Codex · Cursor** 的开源跨平台 AI Agent Skill
 
-核心目标：**使用者只需告诉 Agent 自己学校的名称 + 目标格式（HTML / PPTX / LaTeX）+ 内容素材，即可自动匹配并原汁原味套用该校现成的真实模板制作演示文稿**——绝不自造假模板，彻底消除“AI 味”。
+[**✨ 看真实效果**](#showcase) · [**🚀 10 秒上手**](#quickstart) · [**🏫 查我的学校（116 所）**](./docs/UNIVERSITIES.md) · [**🤝 提交本校模板**](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml)
+
+</div>
 
 ---
 
-## 真实渲染效果（直接套用高校现成模板，零 AI 编造版式）
+> **用 AI 做答辩 / 组会 PPT，最尴尬的是什么？**
+> 满屏紫色渐变、圆角假卡片、塑料图标——**导师扫一眼就知道是 AI 生成的**；回头还得自己去校网找模板，一页一页复制粘贴调字号。
+>
+> **`uni-slides` 只做一件事**：你只需要告诉 Agent **学校名 + 目标格式（PPTX / HTML / LaTeX）+ 内容**，它直接拉取并**原汁原味套用你们学校现成的真实模板**——绝不自造假模板，做出来就像自己熬夜排的一样。
 
-> 下图分别为同一份论文答辩内容直接套用 **清华 / 北大 / 浙大 / 复旦 / 上交 / 中科大** 真实开源高校模板生成的封面与公式内页：
+```bash
+# 一行命令安装（兼容 Claude Code / Antigravity / Codex / Cursor）
+npx skills add lalalalulu2/uni-slides
+```
 
-![6 所核心高校真实模板封面效果](./docs/assets/showcase_covers.png)
+装完直接对你的 Agent 说：
+> **“帮我把这份论文大纲做成 武汉大学 的 PPTX 答辩演示文稿。”**
+
+---
+
+<a id="showcase"></a>
+## ✨ 真实效果：同一份大纲，直接套用各校真实模板
+
+零 AI 编造版式、零魔改母版——校徽、校色、底图、导航栏 100% 来自各高校官网或开源社区的真实模板：
+
+**清华 / 北大 / 浙大 / 复旦 / 上交 / 中科大**（同一份毕业论文答辩大纲一键直出封面）：
+
+![清华、北大、浙大、复旦、上交、中科大真实模板封面效果](./docs/assets/showcase_covers.png)
+
+**武大 / 重大 / 人大 / 西工大 / 西农 / 中央民大**（更多 985 高校官方/开源模板真实封面）：
+
+![武大、重大、人大、西工大、西农、中央民大真实模板封面效果](./docs/assets/showcase_more_schools.png)
+
+**公式、实验表格与双栏内页效果**（自动避让校徽装饰、零重叠、附演讲稿备注）：
 
 ![6 所核心高校真实模板公式与内页效果](./docs/assets/showcase_inner.png)
 
-> 更多 985 高校（**武大 / 重大 / 人大 / 西工大 / 西农 / 民大**）直接套用各自真实模板生成的封面效果：
+---
 
-![更多 985 高校真实模板封面效果](./docs/assets/showcase_more_schools.png)
+## 😤 和普通 AI PPT 工具比，差在哪？
+
+| 对比维度 | 普通 AI 生成 PPT | `uni-slides` |
+| --- | --- | --- |
+| **视觉与母版** | AI 自己画的渐变卡片、通用图标，一眼“AI 味” | **直接套用本校真实 `.pptx` / Marp / Beamer 模板**，保留原校徽、底图与字体样式 |
+| **输出格式** | 往往只支持在线预览或收费导出 PPT | **一次写稿，自由输出 PPTX / HTML（离线单文件）/ LaTeX（Overleaf 压缩包）** |
+| **使用门槛** | 需要手动下载模板、配环境、调格式 | **报出校名 + 格式即可**，全流程本地免费开源，不绑定任何 SaaS 会员 |
+| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~500 KB**（只存地址索引），用哪所学校才按需拉取缓存哪所 |
 
 ---
 
-## 核心特性
+<a id="quickstart"></a>
+## 🚀 10 秒装上，立刻能用
 
-1. **极轻只读 Skill 包（< 400 KB）+ 按需懒加载缓存（`~/.cache/uni-slides/`）**
-   - Skill 本体只存放脚本、规范与高校模板地址索引（[`catalog.json`](./skills/uni-slides/templates/catalog.json)，仅 58 KB），**不打包任何二进制 `.pptx` / 图片 / `.sty` 文件**；即使收录全国全部 985/211 高校，加载依然毫秒级。
-   - 首次指定某所高校时，按需将**该校单个真实模板**下载并缓存至 `~/.cache/uni-slides/`（可通过 `UNI_SLIDES_CACHE_DIR` 自定义），后续秒级命中。
+> 前置环境：电脑已安装 [`uv`](https://docs.astral.sh/uv/)（生成 HTML 格式时需 Node.js / `npm`）。无需手动建虚拟环境或 `pip install`，任意目录开箱即用。
 
-2. **完整适配中国全部 985 / 211 高校（共 116 所：39 所 985 + 76 所 211 + 中国科学院大学）**
-   - **6 所核心高校全格式深度验证**：清华（`THU-PPT-Theme` + `THUslides` + `THU-Beamer-Theme`）、北大（`pku-academic-ppt` + `PKUSimple` + `PKU-Beamer-Theme`）、浙大（`ZJU_Slide` + `zju.css` + `ZJU-Beamer-Template`）、复旦（`FudanPPT` + `FDUBlue` + `Fudan-beamer`）、上交（交大文明办`诗意校园-2023赤霞银珠` + `Marp_SJTU_theme` + `SJTUBeamer`）、中科大（`ustc-ppt-template` + 校园底图 Marp + `ustcbeamer`）。
-   - **全部 116 所 985/211 高校远程验活索引**（查看完整逐校表格 👉 [**116 所高校支持矩阵 `docs/UNIVERSITIES.md`**](./docs/UNIVERSITIES.md)）：
-     - **91 所高校（78.4%）**已接入公开可直拉的真实 `.pptx` / `.potx` 模板（涵盖 **37/39 所 985 高校（94.9%）** + **53/76 所 211 高校（69.7%）** + 中国科学院大学；覆盖开源 GitHub 仓库/Releases 与各高校/学院官网 `.edu.cn` 公开直链，并支持 `.potx` 自动标准化、**HTTP 206 Range 远端 ZIP 单文件提取**与流式 `.rar` 提取）；
-     - **91 所高校（78.4%）**现已支持真实视觉 **HTML (Marp)** 离线幻灯片：含 **11 所**原生高校 Marp CSS 主题，以及自动从真实 `.pptx` 模板提取**真实校徽、真实封面底图与真实校色**生成的 Marp 主题（零 AI 瞎编样式，0.6 秒离线编译）；
-     - **69 所高校**（含 **39/39 全部 985 高校**）已接入真实 LaTeX Beamer 模板；
-     - **其余 25 所官方 `.pptx` 仅在内网/验证码/微信网盘发布的高校**：精准标注 `intranet_only`，当同学请求 `.pptx` 时**不会瞎造 AI 模板**，而是立刻提示同学把本校 `.pptx` 模板发给 Agent 一次，并用 `--save-school` 永久缓存到 `~/.cache/uni-slides/`（同时自动解锁该校的 PPTX + HTML 两种格式！）。
-   - **自动链接健康巡检**：内置 [`verify_catalog.py`](./skills/uni-slides/scripts/verify_catalog.py) 与 GitHub Actions 每周定时验活。
-
-3. **三大格式零魔改渲染引擎**
-   - **PPTX**：支持原生母版占位符填充（`master_layouts`）与通用 OOXML 原位页面克隆（`clone_slides`），100% 保留原模板背景图、导航栏、校徽与文字样式，动态避让顶/底部校徽装饰。
-   - **HTML**：直接调用官方 `@marp-team/marp-cli` 编译真实大学 Marp 主题（离线内联 MathJax SVG 公式，零外链），同时保留可编辑 `.md`。
-   - **LaTeX Beamer**：直接打包真实大学 `.sty` 与校徽/背景图资产，一键输出 Overleaf 可直接上传的 `overleaf_bundle.zip`。
-
----
-
-## 快速开始
-
-### 1. 安装为 AI Agent Skill（零配置、任意目录开箱即用）
-
-只需电脑上装有 [`uv`](https://docs.astral.sh/uv/)（生成 HTML 时需 Node.js / `npm`）。所有脚本内嵌 **PEP 723 依赖声明**，无需手动 `uv sync` 或配虚拟环境——在任意论文/课程目录中都能直接运行：
-
-**方式 A：通过 `skills` CLI 一键安装（推荐，兼容 Claude Code / Antigravity / Codex / Cursor）**
+### 第 1 步：安装 Skill
 
 ```bash
 npx skills add lalalalulu2/uni-slides
 ```
 
-**方式 B：克隆后使用安装脚本**
+<details>
+<summary>或者手动克隆安装（支持指定 Antigravity / Claude Code / Codex）</summary>
 
 ```bash
 git clone https://github.com/lalalalulu2/uni-slides.git
 cd uni-slides
 ./scripts/install_skill.sh antigravity        # 安装到 Antigravity (~/.gemini/config/skills/uni-slides)
-./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（400KB，可脱离仓库单独分发）
+./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（~500KB，可脱离仓库使用）
 ./scripts/install_skill.sh claude             # 安装到 Claude Code (~/.claude/skills/uni-slides)
 ./scripts/install_skill.sh all                # 同时安装到 Antigravity / Claude Code / Codex
 ```
 
-装好后直接对你的 AI Agent 说：
-> “帮我把这份论文大纲做成 **浙江大学** 的 **PPTX**（或 HTML / LaTeX）答辩演示文稿。”
+</details>
 
-### 2. 命令行直接调用（任意工作目录均可用）
+### 第 2 步：直接这样对你的 Agent 说（复制即用）
+
+- 🎓 **毕业论文 / 开题答辩（PowerPoint `.pptx`）**
+  > “帮我把这篇论文 PDF 做成 **浙江大学** 的 **PPTX** 答辩演示文稿，12 页左右，附带每页答辩讲稿和可能被问到的问题。”
+- 💻 **组会 / 课程汇报（离线 `HTML`，带数学公式）**
+  > “把这份 Markdown 笔记做成 **武汉大学** 的 **HTML** 演示文稿，保留所有 LaTeX 公式，方便我离线用浏览器直接放。”
+- 📄 **学术研讨 / 顶会报告（`LaTeX Beamer`）**
+  > “基于这份实验记录做一份 **清华大学** 的 **LaTeX Beamer** 汇报，打包成能直接上传 Overleaf 编译的压缩包。”
+- 🔒 **如果你的学校只在校园内网发模板**
+  > 直接说校名即可，Agent 不会瞎造假模板，而是提示你把本校 `.pptx` 发它一次——发完自动永久缓存到本地，以后只报校名就能直接出 **PPTX + HTML** 两种格式！
+
+### 第 3 步：拿到即用成品
+
+- **PPTX**：原生可编辑 `.pptx`（非整页截图），完整保留学校原母版、原生表格与每页演讲者备注；
+- **HTML**：离线单文件 `.html`（内联校徽底图与 MathJax SVG 公式，断网秒开）+ 可继续手动微调的 `.md`；
+- **LaTeX**：自带本校 `.sty` 与矢量校徽资产的 `overleaf_bundle.zip`，拖进 Overleaf 即可编译 PDF。
+
+---
+
+## 🏫 我的学校支持吗？
+
+已完整收录全国全部 **116 所 985 / 211 高校**（39 所 985 + 76 所 211 + 中国科学院大学），所有公开链接均由 GitHub Actions 定期自动验活：
+
+| 输出格式 | 当前覆盖 | 亮点说明 |
+| --- | --- | --- |
+| **PPTX / POTX** | **91 / 116 所（78.4%）** | **37/39 所 985（94.9%）** + 53/76 所 211 + 国科大，直拉官网 `.edu.cn` 与 GitHub 真实模板 |
+| **HTML (Marp)** | **91 / 116 所（78.4%）** | 含 **11 所**原生 Marp 主题 + 自动提取真实 `.pptx` 校徽/底图/校色派生，0.6 秒离线编译 |
+| **LaTeX (Beamer)** | **69 / 116 所（59.5%）** | **39/39 全部 985 高校 100% 覆盖**，一键输出 Overleaf 压缩包 |
+
+**已支持公开直拉 `.pptx` 的 37 所 985 高校**：
+清华 · 北大 · 人大 · 北航 · 北理 · 农大 · 北师大 · 中央民大 · 南开 · 天大 · 大工 · 东北大 · 吉大 · 哈工大 · 复旦 · 同济 · 上交 · 华东师大 · 南大 · 东南 · 浙大 · 中科大 · 厦大 · 山大 · 海大 · 武大 · 华科 · 湖大 · 中南 · 中山 · 华工 · 川大 · 重大 · 电子科大 · 西交 · 西工大 · 西农（以及中国科学院大学与 53 所 211 高校）
+
+👉 [**查看全部 116 所 985/211 高校完整支持矩阵 (`docs/UNIVERSITIES.md`)**](./docs/UNIVERSITIES.md)
+
+> **没看到你的学校（如双非高校、港澳台/海外高校，或最后 25 所内网 985/211）？**
+> 一样能用！除了会自动检索 GitHub 公开仓库外，你也可以直接把本校官方 `.pptx` 或 `.sty` 拖给 Agent 一次（`--save-school`），立刻永久记住你的学校。
+
+---
+
+<a id="architecture"></a>
+## 🛠️ 进阶用法与技术原理
+
+<details>
+<summary><b>命令行直接调用（不通过 Agent 也能单跑脚本）</b></summary>
 
 ```bash
-# 直接指定任意 985/211 高校名 + 格式（自动按需缓存到 ~/.cache/uni-slides/）
+# 直接指定任意高校名 + 格式（自动按需缓存到 ~/.cache/uni-slides/）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/thesis_defense.ir.json \
   --school "北京大学" \
   --formats html,pptx,latex \
   --out ./pku_thesis_defense
 
-# 对内网/验证码门户才提供官方 .pptx 的高校：导入一次并永久记住，以后只需报学校名！
+# 内网高校 / 任意高校：导入本校 .pptx 一次并永久记住（同时自动解锁 PPTX + HTML）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/course_report.ir.json \
   --school "兰州大学" \
   --template ./lzu_official.pptx \
   --save-school \
-  --formats pptx \
+  --formats pptx,html \
   --out ./lzu_report
 
 # 查看全部 116 所高校索引 / 远程验活全部上游链接
@@ -97,7 +156,19 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/discover_template.py --list-ca
 uv run ~/.gemini/config/skills/uni-slides/scripts/verify_catalog.py --check-remote
 ```
 
-### 3. 本地开发与跑测试
+</details>
+
+<details>
+<summary><b>为什么收录 116 所高校却只有 ~500 KB？（架构说明）</b></summary>
+
+- **零二进制只读 Skill**：Skill 本体仅包含内嵌 PEP 723 依赖的 Python 脚本、IR 规范与 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 地址索引，不打包任何 `.pptx` / 图片 / `.sty`；
+- **按需懒加载缓存**：首次指定某所高校时，才把该校单个模板拉取到 `~/.cache/uni-slides/`（支持 `UNI_SLIDES_CACHE_DIR` 自定义），对高校官网几百 MB 的 ZIP / RAR 大包自动采用 **HTTP 206 Range 单文件提取**，无需整包下载；
+- **双引擎零魔改渲染**：自动识别 `master_layouts`（原生母版占位符填充）与 `clone_slides`（OOXML 原位整页克隆），并可从真实 `.pptx` 自动提取校徽、封面底图与校色派生离线 Marp HTML 主题。
+
+</details>
+
+<details>
+<summary><b>本地开发与运行测试</b></summary>
 
 ```bash
 uv sync --extra dev
@@ -105,14 +176,19 @@ npm install
 uv run pytest -v
 ```
 
-### 4. 共建高校模板目录
-
-欢迎各位同学补充自己学校（含最后 25 所 985/211 及所有双非/海外高校）的真实公开 `.pptx` / Marp / Beamer 模板！
-- **不会改代码？** 直接点这里填写 [**提交高校真实模板 Issue 表单**](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml)；
-- **直接提 PR？** 只需在 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 中更新 1 条 JSON 索引（无需上传任何二进制文件），PR 会由 GitHub Actions 自动远程验活，详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+</details>
 
 ---
 
-## 版权与合规说明
+## 🤝 一起把全国高校模板补齐
 
-本仓库代码遵循 [MIT License](./LICENSE)。各高校官方校徽、校名标准字与专有视觉识别资产版权归属对应高校所有，上游开源模板遵循各自原仓库许可协议，仅限教学科研与非商业学术汇报使用。
+如果这里还没有你的学校（或你有更好看的新版校庆/官方模板），欢迎花 30 秒一起共建：
+
+- **不会改代码？** 直接填写 👉 [**提交高校真实模板 Issue 表单**](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml)（贴上官网直链或 GitHub 仓库即可）；
+- **会提 PR？** 只需在 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 中加 1 条 JSON 索引（无需上传任何二进制文件），GitHub Actions 会自动验活，详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
+如果这个项目帮你的答辩/汇报省下了几个小时熬夜调格式的时间，欢迎顺手点一个 ⭐ **Star**！
+
+---
+
+<sub>**版权与合规说明**：本仓库代码遵循 [MIT License](./LICENSE)。各高校官方校徽、校名标准字与专有视觉识别资产版权归属对应高校所有，上游开源模板遵循各自原仓库许可协议，仅限教学科研与非商业学术汇报使用。</sub>
