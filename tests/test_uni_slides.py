@@ -73,7 +73,12 @@ def test_registry_and_catalog_aliases() -> None:
     assert resolve_university_dir("中科大").name == "ustc"
 
     # Catalog lookup covers 24 universities including non-preinstalled schools
-    for query, exp_id in [("武汉大学", "whu"), ("南大", "nju"), ("北航", "buaa"), ("国科大", "ucas"), ("西安交大", "xjtu"), ("哈工大", "hit"), ("华科", "hust")]:
+    for query, exp_id in [
+        ("武汉大学", "whu"), ("南大", "nju"), ("北航", "buaa"), ("国科大", "ucas"),
+        ("西安交大", "xjtu"), ("哈工大", "hit"), ("华科", "hust"),
+        ("港大", "hku"), ("港中文", "cuhk"), ("港科大", "hkust"), ("澳大", "um"),
+        ("南科大", "sustech"), ("上科大", "shanghaitech"), ("西湖大学", "westlake"), ("港科广", "hkustgz"),
+    ]:
         hit = find_catalog_entry(query)
         assert hit is not None and hit["id"] == exp_id
 
@@ -204,12 +209,15 @@ def test_byot_beamer_sty_adaptation(tmp_path: Path) -> None:
 def test_verify_catalog_offline_and_slim_skill_dir() -> None:
     res = verify_catalog(check_remote=False)
     assert res["ok"] is True, f"Catalog validation failed: {res['errors']}"
-    assert res["coverage"]["total"] >= 116
+    assert res["coverage"]["total"] >= 152
     assert res["coverage"]["tier_985"] == 39
     assert res["coverage"]["tier_211"] == 76
-    assert res["coverage"]["pptx"] >= 91
-    assert res["coverage"]["marp"] >= 11
-    assert res["coverage"]["beamer"] >= 62
+    assert res["coverage"]["tier_hk_mo"] == 8
+    assert res["coverage"]["tier_double_first_class"] >= 16
+    assert res["coverage"]["tier_featured"] >= 12
+    assert res["coverage"]["pptx"] >= 114
+    assert res["coverage"]["marp"] >= 15
+    assert res["coverage"]["beamer"] >= 86
 
     # Ensure Skill directory itself remains lightweight with zero bundled upstream binaries
     upstream_dirs = list(TEMPLATES_DIR.glob("*/upstream"))

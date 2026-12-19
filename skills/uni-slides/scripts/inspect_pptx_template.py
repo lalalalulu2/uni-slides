@@ -187,10 +187,10 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
                 "idx": ph.placeholder_format.idx,
                 "type": type_name,
                 "name": ph.name,
-                "left_in": round(ph.left / 914400, 2),
-                "top_in": round(ph.top / 914400, 2),
-                "width_in": round(ph.width / 914400, 2),
-                "height_in": round(ph.height / 914400, 2),
+                "left_in": round((ph.left or 0) / 914400, 2),
+                "top_in": round((ph.top or 0) / 914400, 2),
+                "width_in": round((ph.width or 0) / 914400, 2),
+                "height_in": round((ph.height or 0) / 914400, 2),
             })
         layouts_info.append({
             "index": idx,

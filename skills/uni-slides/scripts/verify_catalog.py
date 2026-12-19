@@ -147,6 +147,9 @@ def verify_catalog(
         "total": len(unis),
         "tier_985": 0,
         "tier_211": 0,
+        "tier_hk_mo": 0,
+        "tier_double_first_class": 0,
+        "tier_featured": 0,
         "pptx": 0,
         "pptx_intranet_only": 0,
         "marp": 0,
@@ -167,6 +170,12 @@ def verify_catalog(
             counts["tier_985"] += 1
         elif tier == "211":
             counts["tier_211"] += 1
+        elif tier == "hk_mo":
+            counts["tier_hk_mo"] += 1
+        elif tier == "double_first_class":
+            counts["tier_double_first_class"] += 1
+        elif tier == "featured":
+            counts["tier_featured"] += 1
 
         if not u.get("name_zh"):
             errors.append(f"'{uid}': missing name_zh")

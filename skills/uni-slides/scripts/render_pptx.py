@@ -1178,11 +1178,11 @@ def _fill_cloned_cover(slide: Any, slide_ir: dict[str, Any], meta: dict[str, Any
             author_done = advisor_done = date_done = True
             continue
 
-        if "主标题" in txt or sh.name == "文本框 11":
+        if "主标题" in txt or sh.name == "文本框 11" or txt.strip().lower() in ("title", "presentation title", "click to add title"):
             _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt)
             title_done = True
             continue
-        if "副标题" in txt or (sh.name == "文本框 3" and "副标题" in txt):
+        if "副标题" in txt or txt.strip().lower() in ("subtitle", "sub-title", "click to add subtitle") or (sh.name == "文本框 3" and "副标题" in txt):
             sub_str = f"{subtitle}  ·  指导教师：{advisor}" if (advisor and subtitle and not advisor_done) else subtitle
             _replace_text_preserve_style(sh, sub_str, fit_width_pt=box_w_pt)
             sub_done = True
@@ -1465,7 +1465,25 @@ def _prepare_cloned_content_chrome(
             # Preserve header bars, bottom accent bars, and empty border frames (e.g. ZJU 矩形 9)
             continue
         if sh.shape_type == MSO_SHAPE_TYPE.GROUP and t_in < 1.0 and sh_in < 1.1:
-            # Preserve top header bar groups (e.g. ZJU 组合 5)
+            # Preserve top header bar groups (e.g. ZJU 组合 5, SCAU 组合 41),
+            # but capture/clear any embedded template title placeholders inside the group!
+            grp_texts = [
+                sub for sub in _iter_all_shapes([sh])[1:]
+                if sub.has_text_frame and sub.text_frame.text.strip()
+            ]
+            ph_subs = [
+                sub for sub in grp_texts
+                if any(m in sub.text_frame.text.lower() for m in ("请输入", "单击此处", "点击添加", "please enter", "add title", "your title", "标题"))
+            ]
+            if ph_subs:
+                ph_subs.sort(key=lambda s: (-_get_shape_font_sz(s), s.top or 0))
+                if title_shape is None:
+                    title_shape = ph_subs[0]
+                    for extra_sub in ph_subs[1:]:
+                        _replace_text_preserve_style(extra_sub, "")
+                else:
+                    for extra_sub in ph_subs:
+                        _replace_text_preserve_style(extra_sub, "")
             continue
         if re.fullmatch(r"0?[1-9]", txt) and t_in < 1.1 and l_in < 2.2:
             # Preserve section number badge (e.g. FDU `01`)
