@@ -54,4 +54,4 @@ jobs:
 
       - name: Verify all catalog.json upstream GitHub repos & .pptx paths
         run: |
-          uv run skills/uni-slides/scripts/verify_catalog.py --check-remote --workers 8
+          uv run skills/uni-slides/scripts/verify_catalog.py --check-remote --workers 8 --soft-cn-edu

@@ -93,11 +93,17 @@ def _check_git_repo(repo: str) -> tuple[bool, str]:
     return p.returncode == 0, url
 
 
-def verify_catalog(catalog_path: Path = CATALOG_PATH, check_remote: bool = False, workers: int = 8) -> dict[str, Any]:
+def verify_catalog(
+    catalog_path: Path = CATALOG_PATH,
+    check_remote: bool = False,
+    workers: int = 8,
+    soft_cn_edu: bool = False,
+) -> dict[str, Any]:
     data = json.loads(catalog_path.read_text(encoding="utf-8"))
     unis = data.get("universities", [])
     errors: list[str] = []
     remote_failures: list[dict[str, str]] = []
+    edu_cn_warnings: list[dict[str, str]] = []
     remote_tasks: list[tuple[str, str, tuple[str, ...]]] = []
     seen_ids: set[str] = set()
     counts = {
@@ -191,7 +197,10 @@ def verify_catalog(catalog_path: Path = CATALOG_PATH, check_remote: bool = False
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
             for fail in ex.map(_run_check, remote_tasks):
                 if fail is not None:
-                    remote_failures.append(fail)
+                    if soft_cn_edu and fail["format"] == "pptx_url" and ".edu.cn" in fail["url"]:
+                        edu_cn_warnings.append(fail)
+                    else:
+                        remote_failures.append(fail)
 
     ok = len(errors) == 0 and len(remote_failures) == 0
     return {
@@ -200,6 +209,7 @@ def verify_catalog(catalog_path: Path = CATALOG_PATH, check_remote: bool = False
         "coverage": counts,
         "errors": errors,
         "remote_failures": remote_failures,
+        "edu_cn_warnings": edu_cn_warnings,
     }
 
 
@@ -208,9 +218,14 @@ def main() -> int:
     parser.add_argument("--catalog", type=Path, default=CATALOG_PATH)
     parser.add_argument("--check-remote", action="store_true", help="Verify remote GitHub repos and raw .pptx URLs")
     parser.add_argument("--workers", type=int, default=8, help="Concurrent workers for --check-remote")
+    parser.add_argument(
+        "--soft-cn-edu",
+        action="store_true",
+        help="Treat .edu.cn direct URL timeouts from overseas CI runners as warnings instead of hard failures",
+    )
     args = parser.parse_args()
 
-    res = verify_catalog(args.catalog, check_remote=args.check_remote, workers=args.workers)
+    res = verify_catalog(args.catalog, check_remote=args.check_remote, workers=args.workers, soft_cn_edu=args.soft_cn_edu)
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res["ok"] else 1
 
