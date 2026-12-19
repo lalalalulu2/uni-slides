@@ -208,8 +208,9 @@ def _render_frame_tex(
     subtitle = slide.get("subtitle", "")
 
     notes_comment = ""
-    if slide.get("speaker_notes"):
-        commented = "\n".join(f"% NOTE: {line}" for line in slide["speaker_notes"].splitlines())
+    note_txt = slide.get("speaker_notes") or slide.get("notes")
+    if note_txt:
+        commented = "\n".join(f"% NOTE: {line}" for line in note_txt.splitlines())
         notes_comment = f"{commented}\n"
 
     # Emit \section{...} automatically when entering a new section so real Beamer top nav bars light up!

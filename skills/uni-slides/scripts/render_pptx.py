@@ -626,8 +626,9 @@ def _populate_plain_body(
 
 def _add_speaker_notes(slide: Any, slide_ir: dict[str, Any]) -> None:
     lines: list[str] = []
-    if slide_ir.get("speaker_notes"):
-        lines.append(slide_ir["speaker_notes"])
+    note_txt = slide_ir.get("speaker_notes") or slide_ir.get("notes")
+    if note_txt:
+        lines.append(note_txt)
     if slide_ir.get("formula") and slide_ir["formula"].get("latex"):
         lines.append(f"\n[LaTeX Formula]\n{slide_ir['formula']['latex']}")
     qa = slide_ir.get("qa_predictions", [])

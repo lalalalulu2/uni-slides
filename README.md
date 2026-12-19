@@ -1,5 +1,10 @@
 # `uni-slides` — 报出学校名 + 格式，直接套用真实高校模板做 PPT 的 Agent Skill
 
+[![CI & Catalog Health](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml/badge.svg)](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Universities](https://img.shields.io/badge/985%2F211%20Coverage-116%20Schools-660874.svg)](./skills/uni-slides/templates/catalog.json)
+[![Skill Size](https://img.shields.io/badge/Skill%20Size-~400%20KB-00693E.svg)](./skills/uni-slides)
+
 面向大学生的开源跨平台 AI Agent Skill（原生兼容 **Antigravity / Claude Code / Codex / Cursor**）。
 
 核心目标：**使用者只需告诉 Agent 自己学校的名称 + 目标格式（HTML / PPTX / LaTeX）+ 内容素材，即可自动匹配并原汁原味套用该校现成的真实模板制作演示文稿**——绝不自造假模板，彻底消除“AI 味”。
@@ -42,11 +47,21 @@
 
 ### 1. 安装为 AI Agent Skill（零配置、任意目录开箱即用）
 
-只需电脑上装有 [`uv`](https://docs.astral.sh/uv/)（生成 HTML 时需 Node.js / `npm`）。所有脚本内嵌 **PEP 723 依赖声明**，无需克隆整个仓库或手动 `uv sync`——即使使用 `--copy` 只拷贝 400KB 的 `skills/uni-slides` 文件夹到任何电脑、在任意论文/课程目录中也能直接运行：
+只需电脑上装有 [`uv`](https://docs.astral.sh/uv/)（生成 HTML 时需 Node.js / `npm`）。所有脚本内嵌 **PEP 723 依赖声明**，无需手动 `uv sync` 或配虚拟环境——在任意论文/课程目录中都能直接运行：
+
+**方式 A：通过 `skills` CLI 一键安装（推荐，兼容 Claude Code / Antigravity / Codex / Cursor）**
 
 ```bash
-./scripts/install_skill.sh antigravity        # 软链安装到 Antigravity (~/.gemini/config/skills/uni-slides)
-./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（可脱离本仓库单独分发）
+npx skills add lalalalulu2/uni-slides
+```
+
+**方式 B：克隆后使用安装脚本**
+
+```bash
+git clone https://github.com/lalalalulu2/uni-slides.git
+cd uni-slides
+./scripts/install_skill.sh antigravity        # 安装到 Antigravity (~/.gemini/config/skills/uni-slides)
+./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（400KB，可脱离仓库单独分发）
 ./scripts/install_skill.sh claude             # 安装到 Claude Code (~/.claude/skills/uni-slides)
 ./scripts/install_skill.sh all                # 同时安装到 Antigravity / Claude Code / Codex
 ```

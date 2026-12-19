@@ -413,8 +413,9 @@ def _slide_body_to_md(
 
 def _speaker_notes_comment(slide: dict[str, Any]) -> str:
     parts: list[str] = []
-    if slide.get("speaker_notes"):
-        parts.append(slide["speaker_notes"])
+    note_txt = slide.get("speaker_notes") or slide.get("notes")
+    if note_txt:
+        parts.append(note_txt)
     for i, qa in enumerate(slide.get("qa_predictions", []), start=1):
         parts.append(f"Q{i}: {qa.get('q', '')}\nA{i}: {qa.get('a', '')}")
     if not parts:

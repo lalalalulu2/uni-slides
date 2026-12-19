@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Install poppler-utils (for PDF logo rasterization)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
       - name: Install Python & Marp dependencies
         run: |
           uv sync --extra dev
@@ -42,7 +45,6 @@ jobs:
 
   verify-catalog-remote:
     runs-on: ubuntu-latest
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

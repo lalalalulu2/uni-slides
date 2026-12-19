@@ -42,6 +42,8 @@ validated JSON file renders cleanly to PPTX, LaTeX Beamer, and HTML.
 | `references` | `title`, `references` (`string[]`) | 参考文献列表、已发表论文清单 |
 | `closing` | `title`, `subtitle`, `contact` (`email`, `github`, `thanks_text`), `qa_predictions` | 致谢 / Q&A 结束页 |
 
+> Every slide also accepts optional `speaker_notes` (or `notes`) for presenter remarks embedded in PPTX notes, Marp HTML comments, and Beamer `% NOTE:` comments.
+
 ## Declarative Charts (`figure.chart`)
 
 Instead of relying on external screenshots for quantitative results, declare a
@@ -74,6 +76,6 @@ PPTX, and LaTeX:
 
 In `formula.latex`, write standard LaTeX math **without** outer `$ ... $` or
 `\[ ... \]` delimiters (remember to escape backslashes in JSON, e.g. `"\\mathcal{L}(\\theta) = ..."`).
-- **HTML** renders it via KaTeX (with graceful fallback display if offline without cached KaTeX font).
+- **HTML** renders it via inline MathJax SVG (100% offline, zero external CDN/font requests).
 - **LaTeX Beamer** embeds it natively inside `\[ ... \]`.
 - **PPTX** renders crisp high-DPI math PNG via Matplotlib mathtext (and stores the raw LaTeX in speaker notes for reference).
