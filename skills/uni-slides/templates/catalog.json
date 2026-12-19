@@ -854,7 +854,11 @@
           "repo": "LulietLyan/SYSU-Beamer",
           "main_sty": "Template-1/collegebeamer.sty"
         },
-        "beamer_collection_code": "SYSU"
+        "beamer_collection_code": "SYSU",
+        "marp": {
+          "repo": "cherryamme/Marp-theme_SYSU",
+          "css_file": "themes/sysu.css"
+        }
       }
     },
     {
@@ -1158,6 +1162,10 @@
           "repo": "BUCTBASE/BUCTBASE",
           "branch": "master",
           "raw_file": "毕业答辩/2019北化毕业答辩PPT模板/模板5-设计人：董徐诗瑶、王亦若(理工学术风).pptx"
+        },
+        "beamer": {
+          "repo": "Miracle0565/BUCT-Beamer-Theme",
+          "main_sty": "Buct.sty"
         }
       }
     },
@@ -1179,6 +1187,10 @@
           "repo": "JiulongWang/BUPTGranguationPowerPointTemplate",
           "branch": "master",
           "raw_file": "【模板】北邮本科毕设答辩模板.pptx"
+        },
+        "beamer": {
+          "repo": "chunkitlau/BUPTBeamerTemplate",
+          "main_sty": "beamerthemeBUPT.sty"
         }
       }
     },
@@ -1317,7 +1329,12 @@
       ],
       "primary_color": "#00468C",
       "pptx_availability": "intranet_only",
-      "sources": {}
+      "sources": {
+        "beamer": {
+          "repo": "tao355667/BSU-Beamer-Theme",
+          "main_sty": "BSU.sty"
+        }
+      }
     },
     {
       "id": "ccom",
@@ -1391,7 +1408,12 @@
       ],
       "primary_color": "#00539B",
       "pptx_availability": "intranet_only",
-      "sources": {}
+      "sources": {
+        "beamer": {
+          "repo": "JinLingxi/Cumtb-Beamer",
+          "main_sty": "Cumtb-Beamer/CUMTB.sty"
+        }
+      }
     },
     {
       "id": "cupb",
@@ -1512,6 +1534,10 @@
           "repo": "hornhuang/ppt_themes",
           "branch": "main",
           "raw_file": "学校答辩/第1届 我给母校送模板大赛 获奖作品/我为母校送模板-获奖作品-优秀奖/优秀奖/内蒙古大学-赵阳-清新答辩PPT模板.pptx"
+        },
+        "beamer": {
+          "repo": "liudong1999/imu-beamer",
+          "main_sty": "collegebeamer.sty"
         }
       }
     },
@@ -2161,6 +2187,10 @@
           "repo": "lusunn111/CUG-Template",
           "branch": "main",
           "raw_file": "lusunn111 的 CUGPPT 模板.pptx"
+        },
+        "beamer": {
+          "repo": "Mitsui515/CUG-Beamer-Theme",
+          "main_sty": "CUG.sty"
         }
       }
     },
@@ -2221,7 +2251,12 @@
       ],
       "primary_color": "#004B8D",
       "pptx_availability": "intranet_only",
-      "sources": {}
+      "sources": {
+        "beamer": {
+          "repo": "leon-ly814/ZUEL-Beamer",
+          "main_sty": "beamerthemezuel.sty"
+        }
+      }
     },
     {
       "id": "hunnu",
@@ -2495,6 +2530,10 @@
       "sources": {
         "pptx": {
           "url": "https://fxy.nwu.edu.cn/__local/8/82/FB/DAAC9E6B7ADE08BB58C47AF674F_EE36D59F_6ED410.pptx?e=.pptx"
+        },
+        "beamer": {
+          "repo": "starryious/NWU-latex-template",
+          "main_sty": "NWU Beamer Theme/NWU_Beamer.sty"
         }
       }
     },

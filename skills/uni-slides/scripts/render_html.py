@@ -470,7 +470,7 @@ def _build_marp_markdown(
         "math: mathjax",
         "paginate: true",
     ]
-    if mode in ("thu_marp", "ustc_marp", "generic"):
+    if mode in ("thu_marp", "ustc_marp", "pptx_derived_marp", "generic"):
         fm_lines.append(f"footer: '{footer}'")
     if mode == "generic":
         fm_lines.append("style: |")
@@ -570,6 +570,18 @@ def _build_marp_markdown(
                 part.append("")
                 part.append(f"{author_line}　|　{inst_line}　|　{date}")
 
+            elif mode == "pptx_derived_marp":
+                part.append("<!--\n_class: pptx-cover\n_paginate: false\n_footer: ''\n-->")
+                logo_file = marp_cfg.get("logo_file")
+                if marp_dir and logo_file and (marp_dir / logo_file).exists():
+                    part.append(f'<img class="uni-logo" src="{file_to_data_uri(marp_dir / logo_file)}" />')
+                    part.append("")
+                part.append(f"# {s_title}")
+                if s_sub or subtitle:
+                    part.append(f"## {s_sub or subtitle}")
+                part.append("")
+                part.append(f"{author_line}　|　{inst_line}　|　{date}")
+
             else:
                 part.append("<!-- _paginate: false -->")
                 part.append(f"# {s_title}")
@@ -607,7 +619,7 @@ def _build_marp_markdown(
                 part.append("# 目 录")
                 for i, it in enumerate(items, start=1):
                     part.append(f"###### {i}　{it.get('title', '')}")
-            elif mode in ("sjtu_marp", "ustc_marp"):
+            elif mode in ("sjtu_marp", "ustc_marp", "pptx_derived_marp"):
                 part.append(f"<!-- _header: {s_title} -->")
                 for i, it in enumerate(items, start=1):
                     desc = f" — {it['desc']}" if it.get("desc") else ""
@@ -626,6 +638,11 @@ def _build_marp_markdown(
             elif mode == "zju_marp":
                 part.append(f"<!--\n_header: {s_title}\n_class: contentPage\n-->")
                 part.append(f"## {s_title}")
+                if s_sub:
+                    part.append(f"\n{s_sub}")
+            elif mode == "pptx_derived_marp":
+                part.append("<!--\n_class: pptx-section\n_paginate: false\n-->")
+                part.append(f"# {s_title}")
                 if s_sub:
                     part.append(f"\n{s_sub}")
             elif mode in ("fdu_blue", "sjtu_marp", "ustc_marp"):
@@ -665,6 +682,17 @@ def _build_marp_markdown(
                 part.append(f"## {c_sub}")
                 part.append("")
                 part.append(c_line)
+            elif mode == "pptx_derived_marp":
+                part.append("<!--\n_class: pptx-cover\n_paginate: false\n_footer: ''\n-->")
+                logo_file = marp_cfg.get("logo_file")
+                if marp_dir and logo_file and (marp_dir / logo_file).exists():
+                    part.append(f'<img class="uni-logo" src="{file_to_data_uri(marp_dir / logo_file)}" />')
+                    part.append("")
+                part.append(f"# {c_title}")
+                part.append(f"## {c_sub}")
+                if c_line:
+                    part.append("")
+                    part.append(c_line)
             else:
                 part.append("<!-- _paginate: false -->")
                 if mode in ("fdu_blue", "sjtu_marp"):
@@ -677,7 +705,7 @@ def _build_marp_markdown(
 
         # -------- STANDARD CONTENT SLIDES --------
         else:
-            if mode in ("pku_simple", "fdu_blue", "sjtu_marp", "ustc_marp"):
+            if mode in ("pku_simple", "fdu_blue", "sjtu_marp", "ustc_marp", "pptx_derived_marp"):
                 part.append(f"<!-- _header: {s_title} -->")
                 if mode == "pku_simple":
                     part.append(f"<!-- _footer: {footer} -->")

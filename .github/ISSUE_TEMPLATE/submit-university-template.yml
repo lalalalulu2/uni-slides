@@ -1,0 +1,48 @@
+name: 提交高校真实模板 / Submit University Template
+description: 为 uni-slides 补充新的 985/211 或双非高校公开 PPTX / Marp (HTML) / Beamer (LaTeX) 模板索引
+title: "[Template] <学校名称> - <PPTX / Marp / Beamer>"
+labels: ["template-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢共建 `uni-slides`！我们只收录**真实高校官方或社区现成模板的公开直链 / GitHub 仓库索引**（仓库不存储任何二进制 `.pptx` 文件）。
+        如果是校内网模板，你也可以先在本地使用 `--template <校内模板.pptx> --save-school` 永久缓存。
+
+  - type: input
+    id: university
+    attributes:
+      label: 高校全称与简称
+      placeholder: 例如：兰州大学（兰大 / LZU）
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: formats
+    attributes:
+      label: 提供的模板格式
+      options:
+        - label: PPTX / POTX（PowerPoint 真实模板）
+        - label: HTML（Marp CSS 真实主题）
+        - label: LaTeX（Beamer `.sty` 真实主题）
+
+  - type: input
+    id: source_url
+    attributes:
+      label: 公开仓库地址或官网直链（无需登录/验证码）
+      description: 支持 GitHub 仓库/Release 链接，或高校/学院官网 `.edu.cn` 直接下载链接（`.pptx` / `.potx` / `.zip`）
+      placeholder: https://github.com/owner/repo 或 https://xxx.edu.cn/.../template.pptx
+    validations:
+      required: true
+
+  - type: input
+    id: file_path
+    attributes:
+      label: 仓库内目标文件路径 / 压缩包内文件名（可选）
+      placeholder: 例如：templates/school_16_9.pptx 或 学院模板/通用模板.pptx
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充说明（可选）
+      placeholder: 例如：16:9 宽屏官方版、校色主色值、需要 Referer 页面链接等

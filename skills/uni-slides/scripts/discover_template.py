@@ -173,7 +173,26 @@ def _clone_shallow(repo: str, dest: Path, timeout: int = 45) -> bool:
         timeout=timeout,
         env=GIT_ENV,
     )
-    return proc.returncode == 0 and dest.exists()
+    if proc.returncode == 0 and dest.exists():
+        return True
+    # Fallback: official GitHub zipball via Python OpenSSL (handles macOS LibreSSL git TLS resets)
+    shutil.rmtree(dest, ignore_errors=True)
+    for br in ("main", "master"):
+        zip_url = f"https://codeload.github.com/{repo}/zip/refs/heads/{br}"
+        with tempfile.TemporaryDirectory(prefix="unislides_ghzip_") as td:
+            zp = Path(td) / "repo.zip"
+            if not _curl_download(zip_url, zp, timeout=timeout):
+                continue
+            try:
+                with zipfile.ZipFile(zp, "r") as zf:
+                    zf.extractall(td)
+                roots = [p for p in Path(td).iterdir() if p.is_dir()]
+                if roots:
+                    shutil.copytree(roots[0], dest)
+                    return True
+            except Exception:
+                continue
+    return False
 
 
 def _list_repo_files_blobless(repo: str, timeout: int = 18) -> list[str]:
@@ -591,6 +610,265 @@ def _install_pptx_into_uni(pptx_src: Path, uni_dir: Path, theme: dict[str, Any],
     return rep
 
 
+def _extract_pptx_visual_assets(pptx_path: Path, out_dir: Path) -> tuple[str | None, str | None]:
+    """Extract real university logo/wordmark and cover background photo from a real .pptx template."""
+    from pptx import Presentation
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    from pptx.oxml.ns import qn
+
+    WEB_EXTS = {"png", "jpg", "jpeg", "gif", "webp", "svg"}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    prs = Presentation(str(pptx_path))
+    slide_w = max(int(prs.slide_width), 1)
+    slide_h = max(int(prs.slide_height), 1)
+
+    logo_cands: list[tuple[float, bytes, str]] = []
+    bg_cands: list[tuple[float, bytes, str]] = []
+
+    def _scan_shapes(shapes: Any, bonus: float, allow_bg: bool) -> None:
+        for sh in shapes:
+            if sh.shape_type == MSO_SHAPE_TYPE.GROUP:
+                try:
+                    _scan_shapes(sh.shapes, bonus * 0.9, allow_bg=False)
+                except Exception:
+                    pass
+                continue
+            if sh.shape_type != MSO_SHAPE_TYPE.PICTURE:
+                continue
+            try:
+                img = sh.image
+                ext = img.ext.lower()
+                if ext not in WEB_EXTS:
+                    continue
+                wr = sh.width / slide_w
+                hr = sh.height / slide_h
+                tr = sh.top / slide_h
+                if allow_bg and wr >= 0.55 and hr >= 0.42:
+                    bg_cands.append((bonus + wr * hr * 4.0, img.blob, ext))
+                    continue
+                if wr > 0.65 and hr > 0.65:
+                    continue
+                if wr < 0.02 or hr < 0.02:
+                    continue
+                aspect = sh.width / max(sh.height, 1)
+                if not (0.45 <= aspect <= 7.5):
+                    continue
+                score = bonus
+                if tr < 0.34:
+                    score += 3.5
+                elif tr > 0.74:
+                    score += 1.5
+                if ext in ("png", "svg"):
+                    score += 2.0
+                if 1.2 <= aspect <= 5.5:
+                    score += 1.0
+                logo_cands.append((score, img.blob, ext))
+            except Exception:
+                continue
+
+    def _scan_bg_xml(part_holder: Any, bonus: float) -> None:
+        try:
+            cSld = part_holder._element.cSld
+            bg = cSld.find(qn("p:bg"))
+            if bg is None:
+                return
+            blip = bg.find(f".//{qn('a:blip')}")
+            if blip is None:
+                return
+            rid = blip.get(qn("r:embed"))
+            if not rid or rid not in part_holder.part.rels:
+                return
+            img_part = part_holder.part.rels[rid].target_part
+            ext = Path(str(img_part.partname)).suffix.lstrip(".").lower()
+            if ext in WEB_EXTS:
+                bg_cands.append((bonus + 5.0, img_part.blob, ext))
+        except Exception:
+            pass
+
+    for master in prs.slide_masters:
+        _scan_bg_xml(master, bonus=2.0)
+        _scan_shapes(master.shapes, bonus=4.5, allow_bg=False)
+        for l_idx, layout in enumerate(master.slide_layouts):
+            if l_idx == 0:
+                _scan_bg_xml(layout, bonus=4.0)
+            _scan_shapes(layout.shapes, bonus=3.0 if l_idx == 0 else 2.2, allow_bg=(l_idx == 0))
+
+    slides = list(prs.slides)
+    if slides:
+        _scan_bg_xml(slides[0], bonus=5.0)
+        _scan_shapes(slides[0].shapes, bonus=2.8, allow_bg=True)
+        for sl in slides[1:3]:
+            _scan_shapes(sl.shapes, bonus=1.8, allow_bg=False)
+
+    logo_name: str | None = None
+    if logo_cands:
+        logo_cands.sort(key=lambda x: x[0], reverse=True)
+        _, blob, ext = logo_cands[0]
+        logo_name = f"logo.{ext}"
+        (out_dir / logo_name).write_bytes(blob)
+
+    bg_name: str | None = None
+    if bg_cands:
+        bg_cands.sort(key=lambda x: x[0], reverse=True)
+        _, blob, ext = bg_cands[0]
+        bg_name = f"cover_bg.{ext}"
+        (out_dir / bg_name).write_bytes(blob)
+
+    return logo_name, bg_name
+
+
+def _derive_marp_from_real_pptx(pptx_path: Path, uni_dir: Path, theme: dict[str, Any]) -> dict[str, Any]:
+    """Derive an authentic Marp HTML theme directly from a university's real .pptx assets
+    (real extracted school logo/wordmark, real cover background photo, and real primary color)."""
+    marp_dst = uni_dir / "upstream" / "marp_from_pptx"
+    if marp_dst.exists():
+        shutil.rmtree(marp_dst)
+    marp_dst.mkdir(parents=True, exist_ok=True)
+
+    logo_name, bg_name = _extract_pptx_visual_assets(pptx_path, marp_dst)
+    sid = re.sub(r"[^a-zA-Z0-9_]", "_", theme.get("id", "uni"))
+    theme_name = f"uni_{sid}"
+    colors = theme.get("colors") or {}
+    primary = colors.get("primary") or "#1B365D"
+    primary_dark = colors.get("primary_dark") or primary
+    surface = colors.get("surface") or "#F5F7FA"
+
+    header_logo_css = (
+        f"background-image: url('{logo_name}'); background-position: right center; "
+        f"background-repeat: no-repeat; background-size: auto 38px; padding-right: 180px;"
+        if logo_name
+        else ""
+    )
+    cover_bg_css = (
+        f"background-image: linear-gradient(rgba(255,255,255,0.84), rgba(255,255,255,0.88)), url('{bg_name}'); "
+        f"background-size: cover; background-position: center;"
+        if bg_name
+        else f"background: linear-gradient(180deg, {primary} 0, {primary} 12px, #ffffff 12px, #ffffff 100%);"
+    )
+
+    css = f"""/* @theme {theme_name} */
+@import 'default';
+
+section {{
+  background-color: #ffffff;
+  color: #1f2328;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-size: 24px;
+  line-height: 1.5;
+  padding: 92px 64px 58px 64px;
+}}
+section header {{
+  left: 56px;
+  right: 56px;
+  top: 18px;
+  height: 54px;
+  line-height: 54px;
+  {header_logo_css}
+  color: {primary};
+  font-size: 30px;
+  font-weight: 700;
+  border-bottom: 2.5px solid {primary};
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}}
+section h1, section h2, section h3 {{
+  color: {primary};
+}}
+section strong {{
+  color: {primary_dark};
+}}
+section table th {{
+  background-color: {primary};
+  color: #ffffff;
+}}
+section footer {{
+  color: #59636e;
+  font-size: 16px;
+  left: 56px;
+  bottom: 20px;
+}}
+section::after {{
+  color: {primary};
+  font-size: 16px;
+  font-weight: 600;
+  right: 56px;
+  bottom: 20px;
+}}
+section.pptx-cover {{
+  padding: 56px 84px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  {cover_bg_css}
+}}
+section.pptx-cover header {{
+  display: none;
+}}
+section.pptx-cover .uni-logo {{
+  max-height: 76px;
+  max-width: 340px;
+  object-fit: contain;
+  margin: 0 auto 24px auto;
+  display: block;
+}}
+section.pptx-cover h1 {{
+  font-size: 42px;
+  line-height: 1.28;
+  color: {primary};
+  margin: 0 0 14px 0;
+}}
+section.pptx-cover h2 {{
+  font-size: 24px;
+  color: #2b3a4a;
+  font-weight: 500;
+  margin: 0 0 22px 0;
+}}
+section.pptx-cover p {{
+  font-size: 20px;
+  color: #333333;
+  margin: 0;
+}}
+section.pptx-section {{
+  background-color: {surface};
+  border-left: 14px solid {primary};
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 64px 84px;
+}}
+section.pptx-section header {{
+  display: none;
+}}
+section.pptx-section h1 {{
+  font-size: 44px;
+  color: {primary};
+  margin: 0 0 14px 0;
+}}
+section.pptx-section p {{
+  font-size: 24px;
+  color: #444d56;
+}}
+"""
+    (marp_dst / "theme.css").write_text(css, encoding="utf-8")
+    theme["marp"] = {
+        "mode": "pptx_derived_marp",
+        "upstream_dir": "upstream/marp_from_pptx",
+        "css_file": "theme.css",
+        "theme_name": theme_name,
+        "logo_file": logo_name,
+        "cover_bg_file": bg_name,
+    }
+    return {
+        "mode": "pptx_derived_marp",
+        "css_file": "theme.css",
+        "theme_name": theme_name,
+        "logo_extracted": bool(logo_name),
+        "cover_bg_extracted": bool(bg_name),
+    }
+
+
 def _install_marp_repo_into_uni(repo: str, css_hint: str | None, uni_dir: Path, theme: dict[str, Any]) -> dict[str, Any] | None:
     marp_dst = uni_dir / "upstream" / "marp"
     with tempfile.TemporaryDirectory(prefix="unislides_marp_fetch_") as td:
@@ -835,6 +1113,10 @@ def save_user_template(
             "template_path": str(uni_dir / "upstream" / "pptx" / "template.pptx"),
             "template_kind": rep["template_kind"],
         }
+        # Also derive authentic Marp HTML theme from the user's real .pptx if no Marp CSS exists yet
+        if theme.get("marp", {}).get("mode", "generic") in ("generic", "pptx_derived_marp"):
+            marp_res = _derive_marp_from_real_pptx(uni_dir / "upstream" / "pptx" / "template.pptx", uni_dir, theme)
+            saved_formats["html_derived"] = marp_res
 
     if beamer_template:
         sty_p = beamer_template.expanduser().resolve()
@@ -966,6 +1248,30 @@ def ensure_school_templates(
             res = _install_marp_repo_into_uni(spec["repo"], spec.get("css_file"), uni_dir, theme)
             if res:
                 fmt_reports[fmt] = {"ready": True, "source": "catalog", **res}
+                fetched = True
+                changed = True
+
+        elif fmt == "html" and ("pptx" in sources or _has_local_format(search_dirs, theme, "pptx")):
+            # Derive authentic Marp HTML theme directly from the school's real .pptx visual assets
+            real_pptx: Path | None = None
+            for d in search_dirs:
+                cand = d / "upstream" / "pptx" / "template.pptx"
+                if cand.exists():
+                    real_pptx = cand
+                    break
+            if real_pptx is None and "pptx" in sources:
+                spec = sources["pptx"]
+                with tempfile.TemporaryDirectory(prefix="unislides_cat_pptx_") as td:
+                    tmp_p = Path(td) / "template.pptx"
+                    if _fetch_catalog_pptx(spec, tmp_p):
+                        uni_dir.mkdir(parents=True, exist_ok=True)
+                        src_label = spec.get("repo") or spec.get("url", "")
+                        _install_pptx_into_uni(tmp_p, uni_dir, theme, src_label)
+                        real_pptx = uni_dir / "upstream" / "pptx" / "template.pptx"
+            if real_pptx is not None and real_pptx.exists():
+                uni_dir.mkdir(parents=True, exist_ok=True)
+                res = _derive_marp_from_real_pptx(real_pptx, uni_dir, theme)
+                fmt_reports[fmt] = {"ready": True, "source": "derived_from_real_pptx", **res}
                 fetched = True
                 changed = True
 

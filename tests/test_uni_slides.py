@@ -208,8 +208,8 @@ def test_verify_catalog_offline_and_slim_skill_dir() -> None:
     assert res["coverage"]["tier_985"] == 39
     assert res["coverage"]["tier_211"] == 76
     assert res["coverage"]["pptx"] >= 91
-    assert res["coverage"]["marp"] >= 10
-    assert res["coverage"]["beamer"] >= 54
+    assert res["coverage"]["marp"] >= 11
+    assert res["coverage"]["beamer"] >= 62
 
     # Ensure Skill directory itself remains lightweight with zero bundled upstream binaries
     upstream_dirs = list(TEMPLATES_DIR.glob("*/upstream"))
@@ -247,10 +247,27 @@ def test_intranet_school_prompts_user_and_save_school_persists(monkeypatch, tmp_
     assert (custom_cache / "universities" / "lzu" / "upstream" / "pptx" / "template.pptx").exists()
 
     # 3. Next time user only says "兰大" -> instant local cache hit, no upload needed!
-    disc2 = ensure_school_templates("兰大", ["pptx"], auto_fetch=False)
+    disc2 = ensure_school_templates("兰大", ["pptx", "html"], auto_fetch=False)
     assert disc2["school_id"] == "lzu"
     assert disc2["formats"]["pptx"]["ready"] is True
     assert disc2["formats"]["pptx"]["source"] == "local_cache"
+    # Saving a real .pptx also automatically derives a real-asset Marp HTML theme!
+    assert disc2["formats"]["html"]["ready"] is True
+    assert (custom_cache / "universities" / "lzu" / "upstream" / "marp_from_pptx" / "theme.css").exists()
+
+    # 4. Build HTML directly from that derived real-PPTX Marp theme -> self-contained offline HTML with real logo
+    html_report = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=tmp_path / "lzu_html_out",
+        formats=["html"],
+        school="兰大",
+        auto_fetch=False,
+    )
+    assert html_report["ok"] is True
+    assert html_report["outputs"]["html"]["marp_theme"] == "uni_lzu"
+    html_text = Path(html_report["outputs"]["html"]["output_path"]).read_text(encoding="utf-8")
+    assert "data:image/" in html_text
+    assert "@import url('http" not in html_text and '@import url("http' not in html_text
 
 
 def test_short_acronym_ids_never_collide_in_resolution(monkeypatch, tmp_path: Path) -> None:

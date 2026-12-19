@@ -19,6 +19,10 @@
 
 ![6 所核心高校真实模板公式与内页效果](./docs/assets/showcase_inner.png)
 
+> 更多 985 高校（**武大 / 重大 / 人大 / 西工大 / 西农 / 民大**）直接套用各自真实模板生成的封面效果：
+
+![更多 985 高校真实模板封面效果](./docs/assets/showcase_more_schools.png)
+
 ---
 
 ## 核心特性
@@ -29,11 +33,11 @@
 
 2. **完整适配中国全部 985 / 211 高校（共 116 所：39 所 985 + 76 所 211 + 中国科学院大学）**
    - **6 所核心高校全格式深度验证**：清华（`THU-PPT-Theme` + `THUslides` + `THU-Beamer-Theme`）、北大（`pku-academic-ppt` + `PKUSimple` + `PKU-Beamer-Theme`）、浙大（`ZJU_Slide` + `zju.css` + `ZJU-Beamer-Template`）、复旦（`FudanPPT` + `FDUBlue` + `Fudan-beamer`）、上交（交大文明办`诗意校园-2023赤霞银珠` + `Marp_SJTU_theme` + `SJTUBeamer`）、中科大（`ustc-ppt-template` + 校园底图 Marp + `ustcbeamer`）。
-   - **全部 116 所 985/211 高校远程验活索引**：
+   - **全部 116 所 985/211 高校远程验活索引**（查看完整逐校表格 👉 [**116 所高校支持矩阵 `docs/UNIVERSITIES.md`**](./docs/UNIVERSITIES.md)）：
      - **91 所高校（78.4%）**已接入公开可直拉的真实 `.pptx` / `.potx` 模板（涵盖 **37/39 所 985 高校（94.9%）** + **53/76 所 211 高校（69.7%）** + 中国科学院大学；覆盖开源 GitHub 仓库/Releases 与各高校/学院官网 `.edu.cn` 公开直链，并支持 `.potx` 自动标准化、**HTTP 206 Range 远端 ZIP 单文件提取**与流式 `.rar` 提取）；
-     - **62 所高校**（含 **39/39 全部 985 高校**）已接入真实 LaTeX Beamer 模板；
-     - **10 所高校**已接入真实 Marp HTML 主题；
-     - **其余 25 所官方 `.pptx` 仅在内网/验证码/微信网盘发布的高校**：精准标注 `intranet_only`，当同学请求 `.pptx` 时**不会瞎造 AI 模板**，而是立刻提示同学把本校 `.pptx` 模板发给 Agent 一次，并用 `--save-school` 永久缓存到 `~/.cache/uni-slides/`，以后直接报学校名即可复用！
+     - **91 所高校（78.4%）**现已支持真实视觉 **HTML (Marp)** 离线幻灯片：含 **11 所**原生高校 Marp CSS 主题，以及自动从真实 `.pptx` 模板提取**真实校徽、真实封面底图与真实校色**生成的 Marp 主题（零 AI 瞎编样式，0.6 秒离线编译）；
+     - **69 所高校**（含 **39/39 全部 985 高校**）已接入真实 LaTeX Beamer 模板；
+     - **其余 25 所官方 `.pptx` 仅在内网/验证码/微信网盘发布的高校**：精准标注 `intranet_only`，当同学请求 `.pptx` 时**不会瞎造 AI 模板**，而是立刻提示同学把本校 `.pptx` 模板发给 Agent 一次，并用 `--save-school` 永久缓存到 `~/.cache/uni-slides/`（同时自动解锁该校的 PPTX + HTML 两种格式！）。
    - **自动链接健康巡检**：内置 [`verify_catalog.py`](./skills/uni-slides/scripts/verify_catalog.py) 与 GitHub Actions 每周定时验活。
 
 3. **三大格式零魔改渲染引擎**
@@ -103,7 +107,9 @@ uv run pytest -v
 
 ### 4. 共建高校模板目录
 
-欢迎各位同学补充自己学校的真实开源 `.pptx` / Marp / Beamer 模板！只需在 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 中更新 1 条 JSON 索引（无需上传任何二进制文件），PR 会由 GitHub Actions 自动远程验活，详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+欢迎各位同学补充自己学校（含最后 25 所 985/211 及所有双非/海外高校）的真实公开 `.pptx` / Marp / Beamer 模板！
+- **不会改代码？** 直接点这里填写 [**提交高校真实模板 Issue 表单**](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml)；
+- **直接提 PR？** 只需在 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 中更新 1 条 JSON 索引（无需上传任何二进制文件），PR 会由 GitHub Actions 自动远程验活，详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
 ---
 
