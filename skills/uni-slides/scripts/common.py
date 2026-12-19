@@ -173,16 +173,14 @@ def resolve_university_dir(query: str | None) -> Path:
         if any(q_norm == c.strip().lower() for c in candidates if c):
             return _entry_dir(item)
 
-    # 2. Substring match
+    # 2. Substring match ONLY for multi-character Chinese full names (e.g. "北京航空航天大学计算机学院").
+    # Never match short ASCII acronyms as substrings (prevents swu↔swufe, cumt↔cumtb, cug↔cugb collisions).
     for item in entries:
-        candidates = [
-            item.get("id", ""),
+        zh_names = [
             item.get("name_zh", ""),
-            item.get("name_en", ""),
-            item.get("short_name", ""),
-            *item.get("aliases", []),
+            *(a for a in item.get("aliases", []) if isinstance(a, str) and not a.isascii() and len(a.strip()) >= 4),
         ]
-        if any(q_norm in c.strip().lower() or c.strip().lower() in q_norm for c in candidates if c):
+        if any(c.strip() and len(c.strip()) >= 4 and c.strip().lower() in q_norm for c in zh_names):
             return _entry_dir(item)
 
     available = ", ".join(f"{e['id']}({e['name_zh']})" for e in entries)

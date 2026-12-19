@@ -24,7 +24,7 @@ description: >-
 - **Academic storytelling & Anti-AI-Slop rules**: [academic-guidelines.md](./references/academic-guidelines.md)
 - **Slide IR authoring manual**: [ir-authoring-guide.md](./references/ir-authoring-guide.md)
 - **Format comparison & troubleshooting**: [format-tradeoffs.md](./references/format-tradeoffs.md)
-- **Curated 24-university real template catalog**: [catalog.json](./templates/catalog.json)
+- **Curated 116-university 985/211 real template catalog**: [catalog.json](./templates/catalog.json)
 - **IR JSON Schema**: [deck_ir.schema.json](./schemas/deck_ir.schema.json)
 
 ## Core Principle: Lightweight Skill + Lazy Cache + Real Templates As-Is

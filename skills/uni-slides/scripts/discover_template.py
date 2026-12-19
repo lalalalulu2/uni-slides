@@ -24,6 +24,7 @@ Enables the zero-friction workflow:
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -102,12 +103,13 @@ def _curl_download(url: str, dest: Path, timeout: int = 30, referer: str | None 
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
+        ctx.options |= getattr(ssl, "OP_IGNORE_UNEXPECTED_EOF", 0)
         headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
         if referer:
             headers["Referer"] = referer
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
-            data = resp.read(60_000_000)
+            data = resp.read(150_000_000)
         if len(data) > 256:
             dest.write_bytes(data)
             return True
@@ -330,36 +332,119 @@ def _decode_zip_name(raw_name: str) -> str:
         return raw_name
 
 
+class _RangeHTTPFile(io.RawIOBase):
+    """Seekable HTTP 206 Range reader so zipfile can extract one .pptx from a huge remote ZIP."""
+
+    def __init__(self, url: str, referer: str | None = None, timeout: int = 30) -> None:
+        self.url = url
+        self.referer = referer
+        self.timeout = timeout
+        self.pos = 0
+        self.ctx = ssl.create_default_context()
+        self.ctx.check_hostname = False
+        self.ctx.verify_mode = ssl.CERT_NONE
+        self.ctx.options |= getattr(ssl, "OP_IGNORE_UNEXPECTED_EOF", 0)
+        self.size = self._probe_size()
+
+    def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+        h = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
+        if self.referer:
+            h["Referer"] = self.referer
+        if extra:
+            h.update(extra)
+        return h
+
+    def _probe_size(self) -> int:
+        req = urllib.request.Request(self.url, headers=self._headers({"Range": "bytes=0-0"}))
+        with urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx) as resp:
+            if getattr(resp, "status", 200) != 206:
+                raise RuntimeError("HTTP 206 Range not supported")
+            cr = resp.headers.get("Content-Range", "")
+            return int(cr.split("/")[-1])
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self.pos
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        if whence == io.SEEK_SET:
+            self.pos = offset
+        elif whence == io.SEEK_CUR:
+            self.pos += offset
+        elif whence == io.SEEK_END:
+            self.pos = self.size + offset
+        return self.pos
+
+    def read(self, n: int = -1) -> bytes:
+        if self.pos >= self.size:
+            return b""
+        end = self.size - 1 if (n is None or n < 0) else min(self.pos + n - 1, self.size - 1)
+        req = urllib.request.Request(self.url, headers=self._headers({"Range": f"bytes={self.pos}-{end}"}))
+        with urllib.request.urlopen(req, timeout=max(self.timeout, 90), context=self.ctx) as resp:
+            data = resp.read()
+        self.pos += len(data)
+        return data
+
+
+def _choose_zip_pptx_member(zf: zipfile.ZipFile, member_hint: str | None = None) -> zipfile.ZipInfo | None:
+    cands = []
+    for info in zf.infolist():
+        if info.is_dir() or info.file_size < 10_000:
+            continue
+        dec = _decode_zip_name(info.filename)
+        base = Path(dec).name
+        if base.startswith(("~$", ".")) or "__MACOSX" in dec:
+            continue
+        if member_hint and (info.filename == member_hint or dec == member_hint or dec.endswith(member_hint)):
+            return info
+        if dec.lower().endswith((".pptx", ".potx")):
+            score = 0
+            if any(k in dec.lower() for k in ("16-9", "16:9", "16_9", "宽屏")):
+                score += 4
+            if any(k in dec.lower() for k in ("模板", "模版", "template", "学术", "答辩")):
+                score += 3
+            if "4-3" in dec.lower() or "4:3" in dec.lower():
+                score -= 3
+            cands.append((score, info.file_size, info))
+    if cands:
+        cands.sort(key=lambda x: (x[0], -abs(x[1] - 2_000_000)), reverse=True)
+        return cands[0][2]
+    return None
+
+
 def _extract_pptx_from_zip(zip_path: Path, out_pptx: Path, member_hint: str | None = None) -> bool:
     """Extract a .pptx or .potx template from a ZIP archive and normalize to .pptx."""
     try:
         with zipfile.ZipFile(zip_path, "r") as zf:
-            chosen = None
-            cands = []
-            for info in zf.infolist():
-                if info.is_dir() or info.file_size < 10_000:
-                    continue
-                dec = _decode_zip_name(info.filename)
-                base = Path(dec).name
-                if base.startswith(("~$", ".")) or "__MACOSX" in dec:
-                    continue
-                if member_hint and (info.filename == member_hint or dec == member_hint or dec.endswith(member_hint)):
-                    chosen = info
-                    break
-                if dec.lower().endswith((".pptx", ".potx")):
-                    score = 0
-                    if any(k in dec.lower() for k in ("16-9", "16:9", "16_9", "宽屏")):
-                        score += 4
-                    if any(k in dec.lower() for k in ("模板", "模版", "template", "学术", "答辩")):
-                        score += 3
-                    if "4-3" in dec.lower() or "4:3" in dec.lower():
-                        score -= 3
-                    cands.append((score, info.file_size, info))
-            if chosen is None and cands:
-                cands.sort(key=lambda x: (x[0], -abs(x[1] - 2_000_000)), reverse=True)
-                chosen = cands[0][2]
+            chosen = _choose_zip_pptx_member(zf, member_hint=member_hint)
             if chosen is None:
                 return False
+            out_pptx.parent.mkdir(parents=True, exist_ok=True)
+            raw_tmp = out_pptx.parent / ("_extracted" + Path(chosen.filename).suffix.lower())
+            raw_tmp.write_bytes(zf.read(chosen.filename))
+            _normalize_potx_to_pptx(raw_tmp, out_pptx)
+            raw_tmp.unlink(missing_ok=True)
+            return out_pptx.exists() and out_pptx.stat().st_size > 10_000
+    except Exception:
+        return False
+
+
+def _extract_pptx_from_remote_zip(
+    url: str, out_pptx: Path, member_hint: str | None = None, referer: str | None = None
+) -> bool:
+    """Extract only the target .pptx/.potx from a remote ZIP via HTTP 206 Range requests."""
+    try:
+        rf = _RangeHTTPFile(url, referer=referer, timeout=30)
+        with zipfile.ZipFile(rf, "r") as zf:
+            chosen = _choose_zip_pptx_member(zf, member_hint=member_hint)
+            if chosen is None:
+                return False
+            out_pptx.parent.mkdir(parents=True, exist_ok=True)
             raw_tmp = out_pptx.parent / ("_extracted" + Path(chosen.filename).suffix.lower())
             raw_tmp.write_bytes(zf.read(chosen.filename))
             _normalize_potx_to_pptx(raw_tmp, out_pptx)
@@ -378,8 +463,13 @@ def _fetch_catalog_pptx(spec: dict[str, Any], out_pptx: Path) -> bool:
             ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
             if ext not in (".pptx", ".potx", ".zip"):
                 ext = ".zip" if spec.get("archive") == "zip" else ".pptx"
+            if ext == ".zip":
+                if _extract_pptx_from_remote_zip(
+                    url, out_pptx, member_hint=spec.get("zip_member"), referer=spec.get("referer")
+                ):
+                    return True
             raw_dl = td_p / f"download{ext}"
-            if not _curl_download(url, raw_dl, timeout=60, referer=spec.get("referer")):
+            if not _curl_download(url, raw_dl, timeout=120, referer=spec.get("referer")):
                 return False
         elif spec.get("repo") and spec.get("raw_file"):
             ext = Path(spec["raw_file"]).suffix.lower() or ".pptx"
@@ -717,14 +807,13 @@ def ensure_school_templates(
 ) -> dict[str, Any]:
     """Resolve a university by name/alias and ensure real upstream templates are cached locally
     under `~/.cache/uni-slides/universities/<id>/` (keeping the Skill dir read-only & lightweight)."""
-    # 1. Resolve bundled dir (if built-in) or catalog entry
+    # 1. Resolve catalog entry first (exact ID/alias) so e.g. 'swufe' never collides with cached 'swu'
+    cat_entry = find_catalog_entry(school_query)
     local_dir: Path | None = None
     try:
-        local_dir = resolve_university_dir(school_query)
+        local_dir = resolve_university_dir(cat_entry["id"] if cat_entry is not None else school_query)
     except ValueError:
         local_dir = None
-
-    cat_entry = find_catalog_entry(school_query)
 
     if local_dir is not None and (local_dir / "theme.json").exists():
         school_id = local_dir.name

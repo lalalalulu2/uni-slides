@@ -637,7 +637,9 @@ def _add_speaker_notes(slide: Any, slide_ir: dict[str, Any]) -> None:
         for i, item in enumerate(qa, start=1):
             lines.append(f"Q{i}: {item.get('q', '')}\nA{i}: {item.get('a', '')}")
     if lines:
-        slide.notes_slide.notes_text_frame.text = "\n".join(lines).strip()
+        tf = slide.notes_slide.notes_text_frame
+        if tf is not None:
+            tf.text = "\n".join(lines).strip()
 
 
 # ---------------------------------------------------------------------------
@@ -1186,10 +1188,23 @@ def _fill_cloned_cover(slide: Any, slide_ir: dict[str, Any], meta: dict[str, Any
             _replace_text_preserve_style(sh, f"汇报人：{author}" if author else "")
             author_done = True
             continue
+        if re.fullmatch(r"[xX×_—\-·\s]{4,}", txt) and _get_shape_font_sz(sh) >= 2600 and not title_done:
+            _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt)
+            title_done = True
+            continue
         if re.search(r"xxx|姓名|作者|学号|your\s+name", txt, re.IGNORECASE):
-            info = "  ·  ".join(p for p in [author, affiliation, date] if p)
-            _replace_text_preserve_style(sh, info)
-            author_done = date_done = True
+            if not author_done:
+                info = "  ·  ".join(p for p in [author, affiliation, date] if p)
+                _replace_text_preserve_style(sh, info, fit_width_pt=box_w_pt)
+                author_done = date_done = True
+            elif not advisor_done:
+                _replace_text_preserve_style(sh, f"指导教师：{advisor}" if advisor else (affiliation if affiliation else ""), fit_width_pt=box_w_pt)
+                advisor_done = True
+            elif not date_done:
+                _replace_text_preserve_style(sh, date, fit_width_pt=box_w_pt)
+                date_done = True
+            else:
+                _replace_text_preserve_style(sh, "")
             continue
         if "指导教师" in txt or "导师" in txt:
             _replace_text_preserve_style(sh, f"指导教师：{advisor}" if advisor else affiliation)
@@ -1378,13 +1393,23 @@ def _prepare_cloned_content_chrome(
     """Strip sample content from ANY cloned university content prototype slide while keeping
     100% of its real chrome (background, header bar, nav tabs, left sidebar, logos, footer),
     populate the slide title in-place, and return the safe body bounding box (x, y, w, h)."""
+    nav_markers = ("导航一", "导航二", "导航三", "导航四", "导航五")
+    has_ustc_nav = any(
+        sh.shape_type == MSO_SHAPE_TYPE.GROUP
+        and (sh.top / 914400.0) < 1.6
+        and (sh.height / 914400.0) < 1.6
+        and any(
+            s.has_text_frame and s.text_frame.text.strip() in nav_markers
+            for s in _iter_all_shapes([sh])
+        )
+        for sh in slide.shapes
+    )
     _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
 
     left_sidebar_right = 0.0
     top_right_logo_left = w_in - 0.65
     top_decor_bottom = 0.0
     bottom_decor_top = h_in - 0.85
-    has_ustc_nav = any(sh.name == "组合 5" for sh in slide.shapes)
     title_shape = None
 
     for sh in list(slide.shapes):
@@ -1403,8 +1428,13 @@ def _prepare_cloned_content_chrome(
         if sh.shape_type == MSO_SHAPE_TYPE.PICTURE and sw_in > 10.0 and sh_in > 5.8:
             continue
 
-        # Always preserve USTC nav/wave groups, header logos, bottom watermarks/bars, slide numbers
-        if sh.name in ("组合 5", "组合 4") or _is_slide_number_shape(sh):
+        # Always preserve USTC header nav / bottom wave groups (strictly in top/bottom chrome zones),
+        # header logos, bottom watermarks/bars, and slide numbers
+        if _is_slide_number_shape(sh):
+            continue
+        if sh.name == "组合 5" and has_ustc_nav and t_in < 1.6 and sh_in < 1.6:
+            continue
+        if sh.name == "组合 4" and t_in > 5.5 and sh_in < 1.8:
             continue
         if sh.shape_type == MSO_SHAPE_TYPE.PICTURE and (t_in < 1.0 or t_in > 5.5):
             if t_in < 1.0 and l_in > w_in * 0.55:
@@ -1771,7 +1801,11 @@ def audit_pptx(pptx_path: Path, expected_slides: int) -> dict[str, Any]:
                     if m in low or m in txt:
                         leftovers.append(f"Slide {s_idx}: leftover template text '{txt[:45]}'")
                         break
-        if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
+        if (
+            slide.has_notes_slide
+            and slide.notes_slide.notes_text_frame is not None
+            and slide.notes_slide.notes_text_frame.text.strip()
+        ):
             notes_count += 1
 
     return {

@@ -60,10 +60,11 @@ def _check_raw_url(repo: str, branch: str, raw_file: str) -> tuple[bool, str]:
 
 
 def _check_direct_url(url: str, referer: str | None = None) -> tuple[bool, str]:
-    """Verify a direct HTTPS download URL (e.g. official .edu.cn .pptx/.zip) returns valid PK zip/pptx bytes."""
+    """Verify a direct HTTP/HTTPS download URL (e.g. official .edu.cn .pptx/.zip) returns valid PK zip/pptx bytes."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
+    ctx.options |= getattr(ssl, "OP_IGNORE_UNEXPECTED_EOF", 0)
     headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Range": "bytes=0-127"}
     if referer:
         headers["Referer"] = referer

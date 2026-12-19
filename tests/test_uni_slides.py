@@ -207,7 +207,7 @@ def test_verify_catalog_offline_and_slim_skill_dir() -> None:
     assert res["coverage"]["total"] >= 116
     assert res["coverage"]["tier_985"] == 39
     assert res["coverage"]["tier_211"] == 76
-    assert res["coverage"]["pptx"] >= 49
+    assert res["coverage"]["pptx"] >= 75
     assert res["coverage"]["marp"] >= 10
     assert res["coverage"]["beamer"] >= 54
 
@@ -222,35 +222,65 @@ def test_intranet_school_prompts_user_and_save_school_persists(monkeypatch, tmp_
     custom_cache = tmp_path / "user_cache"
     monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(custom_cache))
 
-    # 1. RUC (中国人民大学) has pptx_availability='intranet_only' -> immediate user prompt
-    disc = ensure_school_templates("中国人民大学", ["pptx"], auto_fetch=True, search_github=True)
-    assert disc["school_id"] == "ruc"
+    # 1. WHU (武汉大学) has pptx_availability='intranet_only' -> immediate user prompt
+    disc = ensure_school_templates("武汉大学", ["pptx"], auto_fetch=True, search_github=True)
+    assert disc["school_id"] == "whu"
     assert disc["requires_user_template"] is True
     assert disc["formats"]["pptx"]["ready"] is False
     assert disc["formats"]["pptx"]["source"] == "intranet_only"
     assert "请直接发送" in disc["formats"]["pptx"]["user_prompt"]
 
     # 2. User sends their school's official .pptx once with save_school=True
-    mock_ruc = _make_mock_university_pptx(tmp_path / "ruc_official.pptx", tmp_path / "ruc_logo.png")
+    mock_whu = _make_mock_university_pptx(tmp_path / "whu_official.pptx", tmp_path / "whu_logo.png")
     report = build_deck(
         ir_path=EXAMPLES_DIR / "course_report.ir.json",
-        out_dir=tmp_path / "ruc_out",
+        out_dir=tmp_path / "whu_out",
         formats=["pptx"],
-        school="中国人民大学",
-        pptx_template=mock_ruc,
+        school="武汉大学",
+        pptx_template=mock_whu,
         auto_fetch=False,
         save_school=True,
     )
     assert report["ok"] is True
     assert report["saved_school_cache"]["saved"] is True
-    assert report["saved_school_cache"]["school_id"] == "ruc"
-    assert (custom_cache / "universities" / "ruc" / "upstream" / "pptx" / "template.pptx").exists()
+    assert report["saved_school_cache"]["school_id"] == "whu"
+    assert (custom_cache / "universities" / "whu" / "upstream" / "pptx" / "template.pptx").exists()
 
-    # 3. Next time user only says "人大" -> instant local cache hit, no upload needed!
-    disc2 = ensure_school_templates("人大", ["pptx"], auto_fetch=False)
-    assert disc2["school_id"] == "ruc"
+    # 3. Next time user only says "武大" -> instant local cache hit, no upload needed!
+    disc2 = ensure_school_templates("武大", ["pptx"], auto_fetch=False)
+    assert disc2["school_id"] == "whu"
     assert disc2["formats"]["pptx"]["ready"] is True
     assert disc2["formats"]["pptx"]["source"] == "local_cache"
+
+
+def test_short_acronym_ids_never_collide_in_resolution(monkeypatch, tmp_path: Path) -> None:
+    """Regression test: caching 'swu' must NEVER cause 'swufe' to resolve to 'swu' (and similarly cumt/cumtb, cug/cugb)."""
+    import json
+    from common import resolve_university_dir
+    from discover_template import _register_university, find_catalog_entry
+
+    custom_cache = tmp_path / "collision_cache"
+    monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(custom_cache))
+    swu_dir = custom_cache / "universities" / "swu"
+    swu_dir.mkdir(parents=True)
+    swu_theme = {"id": "swu", "name_zh": "西南大学", "name_en": "Southwest University", "short_name": "SWU", "aliases": ["西大", "西南大学", "SWU"]}
+    (swu_dir / "theme.json").write_text(json.dumps(swu_theme, ensure_ascii=False), encoding="utf-8")
+    _register_university(swu_theme)
+
+    # Exact catalog lookup must distinguish swu vs swufe, cumt vs cumtb, cug vs cugb
+    assert find_catalog_entry("swufe")["id"] == "swufe"
+    assert find_catalog_entry("cumtb")["id"] == "cumtb"
+    assert find_catalog_entry("cugb")["id"] == "cugb"
+
+    # resolve_university_dir('swufe') must NOT return cached 'swu'
+    try:
+        resolved = resolve_university_dir("swufe")
+        assert resolved.name != "swu", f"swufe wrongly collided with {resolved}"
+    except ValueError:
+        pass
+
+    # Multi-character Chinese full name with college suffix still resolves cleanly
+    assert resolve_university_dir("西南大学计算机学院").name == "swu"
 
 
 def test_cache_dir_env_isolation(monkeypatch, tmp_path: Path) -> None:
