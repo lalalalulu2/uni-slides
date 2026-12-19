@@ -1,0 +1,238 @@
+{
+  "schema_version": "1.0",
+  "meta": {
+    "title": "边缘端视觉 Transformer 动态令牌剪枝与硬件感知优化",
+    "subtitle": "2026 届本科毕业论文答辩",
+    "author": "林明轩",
+    "affiliation": "计算机科学与技术系",
+    "advisor": "陈志远 教授",
+    "date": "2026 年 6 月 12 日",
+    "venue": "本科毕业论文答辩",
+    "scenario": "thesis_defense",
+    "language": "zh-CN",
+    "aspect_ratio": "16:9",
+    "school_hint": "thu"
+  },
+  "slides": [
+    {
+      "id": "s01",
+      "layout": "cover",
+      "title": "边缘端视觉 Transformer 动态令牌剪枝与硬件感知优化",
+      "subtitle": "本科毕业论文答辩",
+      "speaker_notes": "各位老师上午好，我是计算机系本科生林明轩，指导教师是陈志远教授。今天我汇报的题目是《边缘端视觉 Transformer 动态令牌剪枝与硬件感知优化》。"
+    },
+    {
+      "id": "s02",
+      "layout": "toc",
+      "section": "目录",
+      "title": "目录",
+      "toc_items": [
+        { "index": "01", "title": "研究背景与问题定义", "desc": "边缘端 ViT 推理延迟瓶颈与静态压缩局限" },
+        { "index": "02", "title": "动态令牌剪枝与硬件延迟建模", "desc": "显著性评分、可微延迟约束与令牌回收机制" },
+        { "index": "03", "title": "实验评估与消融分析", "desc": "ImageNet-1K 精度对比与 Jetson 实测加速比" },
+        { "index": "04", "title": "工作总结与后续计划", "desc": "主要结论、方法局限性及研究进度" }
+      ],
+      "speaker_notes": "汇报分为四个部分：首先介绍研究背景与问题定义，其次介绍本文的动态剪枝与延迟建模方法，接着汇报在基准数据集与边缘开发板上的实测结果，最后总结全文工作。"
+    },
+    {
+      "id": "s03",
+      "layout": "section",
+      "section": "研究背景",
+      "title": "一、研究背景与问题定义",
+      "subtitle": "视觉 Transformer 在边缘端部署中的计算与访存瓶颈",
+      "speaker_notes": "首先进入第一部分：研究背景与问题定义。"
+    },
+    {
+      "id": "s04",
+      "layout": "content",
+      "section": "研究背景",
+      "title": "边缘端 ViT 面临高延迟与图像空间冗余的双重制约",
+      "bullets": [
+        {
+          "label": "二次方注意力开销",
+          "text": "图像分辨率升高导致令牌数量激增，自注意力层占总推理耗时超过 65%。",
+          "sub": ["Jetson Orin Nano 上 ViT-Base 单帧推理耗时 43.2 ms，难以满足 30 FPS 实时要求"]
+        },
+        {
+          "label": "输入样本空间冗余不均",
+          "text": "约 50%–70% 的背景令牌对分类决策贡献较低，且简单与复杂图像差异显著。"
+        },
+        {
+          "label": "理论 FLOPs 与实测延迟错配",
+          "text": "现有剪枝方法多以 FLOPs 为优化目标，忽略张量重排与访存开销，导致实际加速比低于预期。"
+        }
+      ],
+      "callout": {
+        "title": "研究问题",
+        "text": "如何在真实边缘硬件的延迟预算约束下，按输入图像复杂度动态分配令牌计算量并保持分类精度？"
+      },
+      "speaker_notes": "现有工作存在两个主要痛点：一是静态剪枝无法区分简单与复杂图像，二是只优化理论 FLOPs 往往不能转化为等比例的真实设备加速。"
+    },
+    {
+      "id": "s05",
+      "layout": "cards",
+      "section": "核心方法",
+      "title": "方法总体设计：由三个紧耦合模块组成",
+      "cards": [
+        {
+          "badge": "1.",
+          "title": "显著性路由评分",
+          "text": "结合浅层局部梯度响应与类别令牌注意力权重，在网络前中层逐样本预测令牌重要性得分，过滤低信息量背景区域。"
+        },
+        {
+          "badge": "2.",
+          "title": "硬件延迟查表约束",
+          "text": "在目标边缘芯片上预先测得不同令牌数对应的逐层算子执行时延，构建可微延迟预测函数并直接引入训练目标。"
+        },
+        {
+          "badge": "3.",
+          "title": "裁剪令牌摘要回收",
+          "text": "将低分令牌按权重加权融合为单个上下文摘要令牌并参与后续层计算，避免信息截断且不增加显式延迟。"
+        }
+      ],
+      "speaker_notes": "围绕上述问题，本文方法包含三个核心部分：逐样本显著性评分、面向真实硬件的延迟查表约束，以及无额外开销的裁剪令牌回收。"
+    },
+    {
+      "id": "s06",
+      "layout": "formula",
+      "section": "核心方法",
+      "title": "联合优化分类交叉熵与目标硬件期望延迟",
+      "formula": {
+        "description": "训练阶段引入硬件实测延迟正则项，端到端联合优化网络权重与动态保留率：",
+        "latex": "\\mathcal{L}_{\\text{total}} = \\mathcal{L}_{\\text{CE}}(y, \\hat{y}) + \\lambda \\sum_{l=1}^{L} \\left(\\frac{\\mathbb{E}[T_l(\\rho_l)]}{T_{\\text{target}}} - 1\\right)^2",
+        "symbols": [
+          { "symbol": "\\mathcal{L}_{\\text{CE}}", "meaning": "标准多分类交叉熵监督损失" },
+          { "symbol": "\\rho_l", "meaning": "第 $l$ 层通过 Gumbel-Softmax 采样得到的令牌保留率" },
+          { "symbol": "T_l(\\rho_l)", "meaning": "基于硬件查找表插值得到的第 $l$ 层实测执行延迟" },
+          { "symbol": "\\lambda", "meaning": "精度与延迟权衡系数（实验中默认取 0.15）" }
+        ],
+        "note": "离散剪枝掩码通过直通估计器（STE）回传梯度，在预训练 ViT-Base 上微调 15 个 epoch 即可收敛。"
+      },
+      "speaker_notes": "本页给出总优化目标。通过将硬件实测延迟 T_l 作为正则项，模型能够在满足目标延迟 T_target 的同时自动学习各层最优的保留比例。"
+    },
+    {
+      "id": "s07",
+      "layout": "two_column",
+      "section": "核心方法",
+      "title": "与静态令牌剪枝及 FLOPs 约束方案的机制对比",
+      "left": {
+        "title": "现有主流压缩方案",
+        "bullets": [
+          "静态剪枝对全部输入使用固定保留率，简单图像算力浪费",
+          "多目标复杂场景易误删小尺度前景令牌，导致 Top-1 掉点",
+          "仅约束理论 FLOPs，未计入动态索引与非对齐矩阵乘访存开销",
+          "调整算力预算通常需要重新训练多套独立模型权重"
+        ]
+      },
+      "right": {
+        "title": "本文硬件感知动态方案",
+        "bullets": [
+          "按输入语义复杂度自适应调整保留率（区间 25%–85%）",
+          "保留前景细节并将裁剪背景压缩为单摘要令牌维持上下文",
+          "直接对齐目标芯片 TensorRT 内核实测延迟分布",
+          "推理期通过调节单一路由阈值即可在延迟-精度曲线上平滑切换"
+        ]
+      },
+      "speaker_notes": "从机制上看，本文方案与传统方案的核心区别在于输入自适应性以及面向真实硬件执行时间的约束建模。"
+    },
+    {
+      "id": "s08",
+      "layout": "figure",
+      "section": "实验评估",
+      "title": "18 ms 实测延迟预算下在三个数据集上均优于基线方法",
+      "figure": {
+        "chart": {
+          "type": "grouped_bar",
+          "title": "相同实测延迟预算（18 ms）下的 Top-1 分类准确率 (%)",
+          "x_label": "评测数据集",
+          "y_label": "Top-1 Accuracy (%)",
+          "labels": ["ImageNet-1K", "CIFAR-100", "ADE20K-Cls"],
+          "series": [
+            { "name": "Static-Prune", "values": [78.4, 84.1, 71.2] },
+            { "name": "DynamicViT", "values": [80.1, 86.0, 73.5] },
+            { "name": "本文方法", "values": [82.6, 88.9, 76.8] }
+          ]
+        },
+        "caption": "图 1：Jetson Orin Nano（TensorRT FP16，batch=1）对齐 18 ms 延迟时的精度对比。",
+        "takeaways": [
+          "ImageNet-1K 上较 DynamicViT 提升 2.5 个百分点",
+          "在多目标比例较高的 ADE20K-Cls 上优势扩大至 3.3 个百分点",
+          "所有方法均在相同 TensorRT 引擎与输入预处理下测量"
+        ]
+      },
+      "speaker_notes": "在严格对齐 18 毫秒真实推理延迟的条件下，本文方法在三个公开数据集上均取得了更高的分类准确率。"
+    },
+    {
+      "id": "s09",
+      "layout": "table",
+      "section": "实验评估",
+      "title": "ImageNet-1K 消融实验验证各模块对精度与时延的独立贡献",
+      "table": {
+        "headers": ["模型配置", "GFLOPs", "实测延迟 (ms)", "Top-1 Acc (%)", "相对加速比"],
+        "rows": [
+          ["ViT-Base (原始基线)", "17.6", "43.2", "82.0", "1.00×"],
+          ["Static-Prune (50%)", "9.1", "26.8", "78.4", "1.61×"],
+          ["+ 显著性动态路由", "8.4", "22.5", "80.8", "1.92×"],
+          ["+ 硬件延迟查表约束", "8.2", "18.1", "81.1", "2.39×"],
+          ["完整方案（+ 令牌回收）", "8.3", "18.0", "82.6", "2.40×"]
+        ],
+        "highlight_row": 4,
+        "caption": "表 1：ImageNet-1K 验证集消融实验结果（测试平台：Jetson Orin Nano 15W 模式）。"
+      },
+      "callout": {
+        "title": "实验结论",
+        "text": "引入硬件延迟查表后，在 FLOPs 仅降 0.2G 的情况下实测耗时下降 4.4 ms；叠加令牌回收模块后最终精度达到 82.6%。"
+      },
+      "speaker_notes": "表 1 的消融结果最值得关注的是第四行：硬件延迟约束几乎未改变理论计算量，却将实测耗时由 22.5 ms 降至 18.1 ms。"
+    },
+    {
+      "id": "s10",
+      "layout": "timeline",
+      "section": "总结展望",
+      "title": "课题完成情况与后续研究计划",
+      "timeline": [
+        { "period": "2025.09 – 11", "title": "文献调研与基准搭建", "detail": "梳理 ViT 剪枝与合并工作，统一 Jetson 评测管线", "status": "done" },
+        { "period": "2025.12 – 02", "title": "算法设计与延迟建模", "detail": "完成动态路由与硬件查表正则项实现及消融", "status": "done" },
+        { "period": "2026.03 – 05", "title": "端侧部署与论文撰写", "detail": "完成 TensorRT FP16 实机测试与毕业论文定稿", "status": "done" },
+        { "period": "2026.07 之后", "title": "多模态扩展", "detail": "探索在边缘端 VLM 视觉编码器中的迁移适配", "status": "upcoming" }
+      ],
+      "speaker_notes": "目前论文所涉及的算法实现、实机测试与文档撰写均已完成；下一步计划将该方法拓展到端侧多模态模型的视觉编码阶段。"
+    },
+    {
+      "id": "s11",
+      "layout": "references",
+      "section": "参考文献",
+      "title": "主要参考文献",
+      "references": [
+        "Dosovitskiy A, Beyer L, Kolesnikov A, et al. An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale. ICLR, 2021.",
+        "Rao Y, Zhao W, Liu B, et al. DynamicViT: Efficient Vision Transformers with Dynamic Token Sparsification. NeurIPS, 2021.",
+        "Bolya D, Fu C Y, Dai X, et al. Token Merging: Your ViT But Faster. ICLR, 2023.",
+        "Liang Y, Ge C, Tong Z, et al. Not All Patches are What You Need: Expediting Vision Transformers via Token Reorganizations. ICLR, 2022.",
+        "Cai H, Gan C, Wang T, et al. Once-for-All: Train One Network and Specialize it for Efficient Deployment. ICLR, 2020."
+      ],
+      "speaker_notes": "以上是本文工作主要参考的五篇核心文献。"
+    },
+    {
+      "id": "s12",
+      "layout": "closing",
+      "title": "感谢各位老师聆听",
+      "subtitle": "敬请批评指正",
+      "contact": {
+        "email": "linmx26@mails.example.edu.cn",
+        "github": "github.com/linmx/adascale-vit",
+        "thanks_text": "感谢指导教师陈志远教授及课题组同学的帮助"
+      },
+      "speaker_notes": "以上就是我的全部汇报内容，敬请各位老师批评指正，谢谢！",
+      "qa_predictions": [
+        {
+          "q": "显著性路由模块本身是否会引入额外的推理延迟？",
+          "a": "路由模块由两层轻量线性映射组成，在 Jetson Orin Nano 上累计耗时约 0.35 ms，占整体延迟不足 2%，远小于剪枝带来的 25 ms 收益。"
+        },
+        {
+          "q": "迁移到新的边缘芯片时，硬件延迟查找表需要重新采集吗？",
+          "a": "需要按目标芯片执行一次约 3 分钟的逐层微基准扫描脚本生成新的延迟表，随后微调路由阈值即可，无需修改主干结构。"
+        }
+      ]
+    }
+  ]
+}

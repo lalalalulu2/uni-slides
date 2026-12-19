@@ -1,0 +1,68 @@
+{
+  "id": "zju",
+  "name_zh": "浙江大学",
+  "name_en": "Zhejiang University",
+  "short_name": "ZJU",
+  "archetype": "zju-split",
+  "aliases": ["浙大", "浙江大学", "Zhejiang", "ZJU"],
+  "motto": "求是创新",
+  "colors": {
+    "primary": "#003F88",
+    "primary_dark": "#001F44",
+    "secondary": "#2E6FB8",
+    "accent": "#B88A2E",
+    "background": "#FFFFFF",
+    "surface": "#F5F7FA",
+    "text": "#1A1A1A",
+    "muted": "#595959",
+    "border": "#D8E0EA",
+    "on_primary": "#FFFFFF"
+  },
+  "typography": {
+    "heading_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "body_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "heading_en": "Helvetica Neue, Arial, sans-serif",
+    "body_en": "Helvetica Neue, Arial, sans-serif",
+    "mono": "Menlo, Consolas, monospace",
+    "pptx_heading_font": "Microsoft YaHei",
+    "pptx_body_font": "Microsoft YaHei"
+  },
+  "branding": {
+    "logo_path": "upstream/assets/logo_white.png",
+    "logo_white_path": "upstream/assets/logo_white.png",
+    "wordmark_white_path": "upstream/assets/wordmark_white.png",
+    "watermark_path": "upstream/assets/watermark.png",
+    "logo_monogram": "ZJU",
+    "footer_template": "{school_zh} · {venue}"
+  },
+  "pptx": {
+    "template_path": "upstream/pptx/template.pptx",
+    "template_kind": "clone_slides",
+    "aspect_ratio": "16:9",
+    "prototype_slides": {
+      "cover": 0,
+      "toc": 1,
+      "section": 5,
+      "content": 7,
+      "closing": 18
+    },
+    "layout_map": {}
+  },
+  "marp": {
+    "mode": "zju_marp",
+    "upstream_dir": "upstream/marp",
+    "css_file": "themes/zju.css",
+    "theme_name": "zju"
+  },
+  "latex": {
+    "upstream_mode": "zju_qychen",
+    "upstream_dir": "upstream/beamer",
+    "theme_sty": "upstream/beamer/zju_beamer.sty",
+    "use_ctex": true,
+    "community_repo_hint": "https://github.com/qychen2001/ZJU-Beamer-Template"
+  },
+  "official_resources": {
+    "upstream_beamer": "https://github.com/qychen2001/ZJU-Beamer-Template (zju_beamer.sty, LPPL-1.3c/GPL-3.0)",
+    "vi_portal_note": "基于 ZJU-Beamer-Template 真实版式（黑顶导航栏 + 浙大蓝渐变标题栏 + 右侧求是鹰水印 + 黑蓝双色页脚）构建。"
+  }
+}

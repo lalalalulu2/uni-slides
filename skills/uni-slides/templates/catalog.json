@@ -1,0 +1,2380 @@
+{
+  "schema_version": "1.1",
+  "description": "Complete catalog of all 115 Chinese Project 985 (39) & Project 211 (76 non-985) universities plus UCAS (116 total). Every public PPTX, Marp (HTML), and LaTeX Beamer upstream source is git-tree-verified; universities whose official .pptx templates are campus-intranet-only are explicitly marked pptx_availability='intranet_only' so Agents prompt the user to upload their school's .pptx once and cache it permanently in ~/.cache/uni-slides/.",
+  "universities": [
+    {
+      "id": "thu",
+      "name_zh": "清华大学",
+      "name_en": "Tsinghua University",
+      "short_name": "THU",
+      "tier": "985",
+      "aliases": [
+        "清华",
+        "清华大学",
+        "Tsinghua",
+        "THU"
+      ],
+      "primary_color": "#660874",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "atomiechen/THU-PPT-Theme",
+          "branch": "main",
+          "raw_file": "v3顶边白底16-9.pptx"
+        },
+        "marp": {
+          "repo": "chenyang1999/Marp_theme_for_THUslides",
+          "mode": "thu_marp",
+          "files": [
+            "fm.png",
+            "bg.png"
+          ]
+        },
+        "beamer": {
+          "repo": "tuna/THU-Beamer-Theme",
+          "main_sty": "Tsinghua.sty"
+        },
+        "beamer_collection_code": "THU"
+      }
+    },
+    {
+      "id": "pku",
+      "name_zh": "北京大学",
+      "name_en": "Peking University",
+      "short_name": "PKU",
+      "tier": "985",
+      "aliases": [
+        "北大",
+        "北京大学",
+        "Peking",
+        "PKU"
+      ],
+      "primary_color": "#800000",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "PKUMichael/pku-academic-ppt",
+          "branch": "main",
+          "raw_file": "assets/pku-red-academic-reference.pptx"
+        },
+        "marp": {
+          "repo": "duhaode520/marp-theme-PKU",
+          "css_file": "themes/PKUSimple.css",
+          "theme_name": "PKUSimple"
+        },
+        "beamer": {
+          "repo": "inFaaa/PKU-Beamer-Theme",
+          "main_sty": "PekingU.sty"
+        },
+        "beamer_collection_code": "PKU"
+      }
+    },
+    {
+      "id": "ruc",
+      "name_zh": "中国人民大学",
+      "name_en": "Renmin University of China",
+      "short_name": "RUC",
+      "tier": "985",
+      "aliases": [
+        "人大",
+        "中国人民大学",
+        "Renmin",
+        "RUC"
+      ],
+      "primary_color": "#9B0000",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "Master-cai/RUC_beamer_template",
+          "main_sty": "RenminUniv.sty"
+        },
+        "beamer_collection_code": "RUC"
+      }
+    },
+    {
+      "id": "buaa",
+      "name_zh": "北京航空航天大学",
+      "name_en": "Beihang University",
+      "short_name": "BUAA",
+      "tier": "985",
+      "aliases": [
+        "北航",
+        "北京航空航天大学",
+        "Beihang",
+        "BUAA"
+      ],
+      "primary_color": "#005BAC",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "you-kunpeng/beihang-deck",
+          "branch": "main",
+          "raw_file": "assets/template.pptx"
+        },
+        "marp": {
+          "repo": "Lincest/BUAA-Marp-Theme",
+          "css_file": "theme/buaa.css",
+          "theme_name": "buaa"
+        },
+        "beamer": {
+          "repo": "Htallone/beamerBUAA",
+          "main_sty": "beamerthemeBUAA.sty"
+        },
+        "beamer_collection_code": "BUAA"
+      }
+    },
+    {
+      "id": "bit",
+      "name_zh": "北京理工大学",
+      "name_en": "Beijing Institute of Technology",
+      "short_name": "BIT",
+      "tier": "985",
+      "aliases": [
+        "北理工",
+        "北京理工大学",
+        "BIT",
+        "北理"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer_collection_code": "BIT"
+      }
+    },
+    {
+      "id": "cau",
+      "name_zh": "中国农业大学",
+      "name_en": "China Agricultural University",
+      "short_name": "CAU",
+      "tier": "985",
+      "aliases": [
+        "中农",
+        "中国农大",
+        "中国农业大学",
+        "CAU"
+      ],
+      "primary_color": "#006633",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "liyizenb/CAU-Beamer",
+          "main_sty": "CAU.sty"
+        },
+        "beamer_collection_code": "CAU"
+      }
+    },
+    {
+      "id": "bnu",
+      "name_zh": "北京师范大学",
+      "name_en": "Beijing Normal University",
+      "short_name": "BNU",
+      "tier": "985",
+      "aliases": [
+        "北师大",
+        "北京师范大学",
+        "BNU",
+        "北师"
+      ],
+      "primary_color": "#003B7E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer_collection_code": "BNU"
+      }
+    },
+    {
+      "id": "muc",
+      "name_zh": "中央民族大学",
+      "name_en": "Minzu University of China",
+      "short_name": "MUC",
+      "tier": "985",
+      "aliases": [
+        "民大",
+        "中央民大",
+        "中央民族大学",
+        "MUC"
+      ],
+      "primary_color": "#8E191B",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer_collection_code": "MUC"
+      }
+    },
+    {
+      "id": "nku",
+      "name_zh": "南开大学",
+      "name_en": "Nankai University",
+      "short_name": "NKU",
+      "tier": "985",
+      "aliases": [
+        "南开",
+        "南开大学",
+        "Nankai",
+        "NKU"
+      ],
+      "primary_color": "#7E0C6E",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "ZhihaoLee123/NKU_PPT_template",
+          "branch": "master",
+          "raw_file": "南开大学模板-1.pptx"
+        },
+        "marp": {
+          "repo": "Tseing/Marp-Theme-NKU",
+          "css_file": "themes/NKU.css",
+          "theme_name": "NKU"
+        },
+        "beamer": {
+          "repo": "Hughshine/nku-beamer",
+          "main_sty": "NankaiBeamer.sty"
+        },
+        "beamer_collection_code": "NKU"
+      }
+    },
+    {
+      "id": "tju",
+      "name_zh": "天津大学",
+      "name_en": "Tianjin University",
+      "short_name": "TJU",
+      "tier": "985",
+      "aliases": [
+        "天大",
+        "天津大学",
+        "Tianjin University",
+        "TJU"
+      ],
+      "primary_color": "#00448A",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "iLGZH-y/TJU-Beamer-Template",
+          "main_sty": "beamerthemesintef.sty"
+        },
+        "beamer_collection_code": "TJU"
+      }
+    },
+    {
+      "id": "dlut",
+      "name_zh": "大连理工大学",
+      "name_en": "Dalian University of Technology",
+      "short_name": "DLUT",
+      "tier": "985",
+      "aliases": [
+        "大工",
+        "大连理工",
+        "大连理工大学",
+        "DLUT",
+        "DUT"
+      ],
+      "primary_color": "#005BAC",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "zzzkkkk97/DLUT_PPT_Template_v1",
+          "branch": "main",
+          "raw_file": "大工ppt模板.pptx"
+        },
+        "beamer": {
+          "repo": "zijian04/DUT-beamer",
+          "main_sty": "dlutbeamer.sty"
+        },
+        "beamer_collection_code": "DUT"
+      }
+    },
+    {
+      "id": "neu",
+      "name_zh": "东北大学",
+      "name_en": "Northeastern University",
+      "short_name": "NEU",
+      "tier": "985",
+      "aliases": [
+        "东大沈阳",
+        "东北大学",
+        "NEU"
+      ],
+      "primary_color": "#003B7E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "zhouyanasd/NEU-Beamer-Slide",
+          "main_sty": "ccnu.sty"
+        },
+        "beamer_collection_code": "NEU"
+      }
+    },
+    {
+      "id": "jlu",
+      "name_zh": "吉林大学",
+      "name_en": "Jilin University",
+      "short_name": "JLU",
+      "tier": "985",
+      "aliases": [
+        "吉大",
+        "吉林大学",
+        "Jilin",
+        "JLU"
+      ],
+      "primary_color": "#004B97",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "SeleneStar/Jilin-University-PPT-Template",
+          "branch": "main",
+          "raw_file": "2.PPT模板/吉林大学模板-1.pptx"
+        },
+        "beamer": {
+          "repo": "GEOR-TS/JLU-beamer-template",
+          "main_sty": "beamerthemesintef.sty"
+        },
+        "beamer_collection_code": "JLU"
+      }
+    },
+    {
+      "id": "hit",
+      "name_zh": "哈尔滨工业大学",
+      "name_en": "Harbin Institute of Technology",
+      "short_name": "HIT",
+      "tier": "985",
+      "aliases": [
+        "哈工大",
+        "哈尔滨工业大学",
+        "HIT",
+        "Harbin Institute"
+      ],
+      "primary_color": "#004098",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "huyingjiao/HIT-PPT-Theme",
+          "branch": "main",
+          "raw_file": "哈工大ppt模板.pptx"
+        },
+        "beamer": {
+          "repo": "hithesis/HITBeamer",
+          "main_sty": "hit-style.sty"
+        },
+        "beamer_collection_code": "HIT"
+      }
+    },
+    {
+      "id": "fdu",
+      "name_zh": "复旦大学",
+      "name_en": "Fudan University",
+      "short_name": "FDU",
+      "tier": "985",
+      "aliases": [
+        "复旦",
+        "复旦大学",
+        "Fudan",
+        "FDU"
+      ],
+      "primary_color": "#004098",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "JinnyWong/FudanPPT",
+          "branch": "main",
+          "raw_file": "Series2/复旦大学PPT模板4.pptx"
+        },
+        "marp": {
+          "repo": "openFudan/Marp-Theme-FDU",
+          "css_file": "themes/FDUBlue.css",
+          "theme_name": "FDUBlue"
+        },
+        "beamer": {
+          "repo": "chenyadong1101/Fudan-beamer",
+          "main_sty": "fudan_beamer.sty"
+        },
+        "beamer_collection_code": "FDU"
+      }
+    },
+    {
+      "id": "tongji",
+      "name_zh": "同济大学",
+      "name_en": "Tongji University",
+      "short_name": "Tongji",
+      "tier": "985",
+      "aliases": [
+        "同济",
+        "同济大学",
+        "Tongji",
+        "TJU-SH",
+        "TJ"
+      ],
+      "primary_color": "#0058A3",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "CFinTech/TJCS-Slides",
+          "branch": "main",
+          "raw_file": "templete/2025_PPT模板.pptx"
+        },
+        "marp": {
+          "repo": "5h1nnN/marp-theme-tongji",
+          "css_file": "themes/tongji.css",
+          "theme_name": "tongji"
+        },
+        "beamer": {
+          "repo": "TransportX-Lab/tongji-beamer-ppt-template",
+          "main_sty": "assets/template/beamerthemetongji.sty"
+        }
+      }
+    },
+    {
+      "id": "sjtu",
+      "name_zh": "上海交通大学",
+      "name_en": "Shanghai Jiao Tong University",
+      "short_name": "SJTU",
+      "tier": "985",
+      "aliases": [
+        "上交",
+        "交大",
+        "上海交大",
+        "上海交通大学",
+        "SJTU"
+      ],
+      "primary_color": "#A72038",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "ACTAshui/sjtu-ppt-template-skill",
+          "branch": "main",
+          "raw_file": "assets/templates/sjtu-civilization-office/7.诗意校园-徐臻/3.诗意校园-2023赤霞银珠（极速版）.pptx"
+        },
+        "marp": {
+          "repo": "LeiGuo0812/Marp_SJTU_theme",
+          "css_file": "themes/SJTU.css",
+          "theme_name": "SJTU"
+        },
+        "beamer": {
+          "repo": "sjtug/SJTUBeamer",
+          "main_sty": "beamerthemesjtubeamer.sty"
+        },
+        "beamer_collection_code": "SJTU"
+      }
+    },
+    {
+      "id": "ecnu",
+      "name_zh": "华东师范大学",
+      "name_en": "East China Normal University",
+      "short_name": "ECNU",
+      "tier": "985",
+      "aliases": [
+        "华师大",
+        "华东师大",
+        "华东师范大学",
+        "ECNU"
+      ],
+      "primary_color": "#A41F35",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer_collection_code": "ECNU"
+      }
+    },
+    {
+      "id": "nju",
+      "name_zh": "南京大学",
+      "name_en": "Nanjing University",
+      "short_name": "NJU",
+      "tier": "985",
+      "aliases": [
+        "南大",
+        "南京大学",
+        "Nanjing University",
+        "NJU"
+      ],
+      "primary_color": "#63065F",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "shenbo1264/nju-beamer-templates",
+          "main_sty": "themes/nju-classic.sty"
+        },
+        "beamer_collection_code": "NJU"
+      }
+    },
+    {
+      "id": "seu",
+      "name_zh": "东南大学",
+      "name_en": "Southeast University",
+      "short_name": "SEU",
+      "tier": "985",
+      "aliases": [
+        "东南",
+        "东南大学",
+        "Southeast University",
+        "SEU",
+        "东大",
+        "Southeast"
+      ],
+      "primary_color": "#006934",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "eshoyuan/SEU_Beamer_Template_Latex",
+          "branch": "main",
+          "raw_file": "PowerPoint_template.pptx"
+        },
+        "beamer": {
+          "repo": "TouchFishPioneer/SEU-Beamer-Slide",
+          "main_sty": "seu.sty"
+        },
+        "beamer_collection_code": "SEU"
+      }
+    },
+    {
+      "id": "zju",
+      "name_zh": "浙江大学",
+      "name_en": "Zhejiang University",
+      "short_name": "ZJU",
+      "tier": "985",
+      "aliases": [
+        "浙大",
+        "浙江大学",
+        "Zhejiang",
+        "ZJU"
+      ],
+      "primary_color": "#003F88",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "zhxry/ZJU_Slide",
+          "branch": "main",
+          "raw_file": "ZJU template.pptx"
+        },
+        "marp": {
+          "repo": "zhaoluting/marp-themes",
+          "css_file": "themes/zju.css",
+          "theme_name": "zju"
+        },
+        "beamer": {
+          "repo": "qychen2001/ZJU-Beamer-Template",
+          "main_sty": "zju_beamer.sty"
+        },
+        "beamer_collection_code": "ZJU"
+      }
+    },
+    {
+      "id": "ustc",
+      "name_zh": "中国科学技术大学",
+      "name_en": "University of Science and Technology of China",
+      "short_name": "USTC",
+      "tier": "985",
+      "aliases": [
+        "中科大",
+        "科大",
+        "中国科大",
+        "中国科学技术大学",
+        "USTC"
+      ],
+      "primary_color": "#004098",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "zsc58/ustc-ppt-template",
+          "branch": "main",
+          "raw_file": "template/模板_USTC蓝色学术_v1.pptx"
+        },
+        "beamer": {
+          "repo": "ustctug/ustcbeamer",
+          "main_sty": "ustcbeamer.sty"
+        },
+        "beamer_collection_code": "USTC"
+      }
+    },
+    {
+      "id": "xmu",
+      "name_zh": "厦门大学",
+      "name_en": "Xiamen University",
+      "short_name": "XMU",
+      "tier": "985",
+      "aliases": [
+        "厦大",
+        "厦门大学",
+        "Xiamen University",
+        "XMU",
+        "Xiamen"
+      ],
+      "primary_color": "#003D86",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Toby-Tao/xmu-ppt",
+          "branch": "main",
+          "raw_file": "skills/xmu-ppt/templates/decks/厦门大学_主题_光影厦大/source.pptx"
+        },
+        "beamer": {
+          "repo": "iceduu/xmu-beamer",
+          "main_sty": "XMUBeamer.sty"
+        },
+        "beamer_collection_code": "XMU"
+      }
+    },
+    {
+      "id": "sdu",
+      "name_zh": "山东大学",
+      "name_en": "Shandong University",
+      "short_name": "SDU",
+      "tier": "985",
+      "aliases": [
+        "山大",
+        "山东大学",
+        "Shandong",
+        "SDU"
+      ],
+      "primary_color": "#9B0000",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "marp": {
+          "repo": "szw0407/Marp-Theme-For-SDU",
+          "css_file": "themes/SDUSce.css",
+          "theme_name": "SDUSce"
+        },
+        "beamer": {
+          "repo": "ShinoharaHaruna/SDU-Beamer-Theme",
+          "main_sty": "beamerthemeSDU.sty"
+        },
+        "beamer_collection_code": "SDU"
+      }
+    },
+    {
+      "id": "ouc",
+      "name_zh": "中国海洋大学",
+      "name_en": "Ocean University of China",
+      "short_name": "OUC",
+      "tier": "985",
+      "aliases": [
+        "海大",
+        "中国海大",
+        "中国海洋大学",
+        "OUC"
+      ],
+      "primary_color": "#004A8F",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "jami-yu/OUC-beamer-template",
+          "main_sty": "beamerthemesintef.sty"
+        },
+        "beamer_collection_code": "OUC"
+      }
+    },
+    {
+      "id": "whu",
+      "name_zh": "武汉大学",
+      "name_en": "Wuhan University",
+      "short_name": "WHU",
+      "tier": "985",
+      "aliases": [
+        "武大",
+        "武汉大学",
+        "Wuhan University",
+        "WHU"
+      ],
+      "primary_color": "#115740",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "xinchen13/WHU-Beamer-Theme",
+          "main_sty": "whu.sty"
+        },
+        "beamer_collection_code": "WHU"
+      }
+    },
+    {
+      "id": "hust",
+      "name_zh": "华中科技大学",
+      "name_en": "Huazhong University of Science and Technology",
+      "short_name": "HUST",
+      "tier": "985",
+      "aliases": [
+        "华科",
+        "华中科大",
+        "华中科技大学",
+        "HUST",
+        "华中大"
+      ],
+      "primary_color": "#004C97",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "fusang991/hust-beamer",
+          "main_sty": "beamerthemehust.sty"
+        },
+        "beamer_collection_code": "HUST"
+      }
+    },
+    {
+      "id": "hnu",
+      "name_zh": "湖南大学",
+      "name_en": "Hunan University",
+      "short_name": "HNU",
+      "tier": "985",
+      "aliases": [
+        "湖大",
+        "湖南大学",
+        "Hunan University",
+        "HNU"
+      ],
+      "primary_color": "#9E1B32",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Prayer-L-2008/hnu-class-ppt",
+          "branch": "main",
+          "raw_file": "template.pptx"
+        },
+        "beamer": {
+          "repo": "zyh-hnu/HNU-Beamer-Template",
+          "main_sty": "hnu_beamer.sty"
+        },
+        "beamer_collection_code": "HNU"
+      }
+    },
+    {
+      "id": "csu",
+      "name_zh": "中南大学",
+      "name_en": "Central South University",
+      "short_name": "CSU",
+      "tier": "985",
+      "aliases": [
+        "中南",
+        "中南大学",
+        "Central South",
+        "CSU"
+      ],
+      "primary_color": "#00539B",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Han-0107/Marp_CSU",
+          "branch": "master",
+          "raw_file": "Slides.pptx"
+        },
+        "beamer_collection_code": "CSU"
+      }
+    },
+    {
+      "id": "nudt",
+      "name_zh": "国防科技大学",
+      "name_en": "National University of Defense Technology",
+      "short_name": "NUDT",
+      "tier": "985",
+      "aliases": [
+        "国防科大",
+        "国防科技大学",
+        "NUDT"
+      ],
+      "primary_color": "#003876",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer_collection_code": "NUDT"
+      }
+    },
+    {
+      "id": "sysu",
+      "name_zh": "中山大学",
+      "name_en": "Sun Yat-sen University",
+      "short_name": "SYSU",
+      "tier": "985",
+      "aliases": [
+        "中大",
+        "中山大学",
+        "Sun Yat-sen",
+        "SYSU"
+      ],
+      "primary_color": "#005826",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "sysuexam/SYSU-PPT",
+          "branch": "main",
+          "raw_file": "中山大学PPT模板.pptx"
+        },
+        "beamer": {
+          "repo": "LulietLyan/SYSU-Beamer",
+          "main_sty": "Template-1/collegebeamer.sty"
+        },
+        "beamer_collection_code": "SYSU"
+      }
+    },
+    {
+      "id": "scut",
+      "name_zh": "华南理工大学",
+      "name_en": "South China University of Technology",
+      "short_name": "SCUT",
+      "tier": "985",
+      "aliases": [
+        "华工",
+        "华南理工",
+        "华南理工大学",
+        "SCUT"
+      ],
+      "primary_color": "#003F88",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "MikeHuang2000/SCUT-PPT-Template-HMK",
+          "branch": "main",
+          "raw_file": "华南理工大学模板4.0.pptx"
+        },
+        "beamer": {
+          "repo": "wanglh03/SCUT-Beamer-Theme",
+          "main_sty": "scutstyle.sty"
+        },
+        "beamer_collection_code": "SCUT"
+      }
+    },
+    {
+      "id": "scu",
+      "name_zh": "四川大学",
+      "name_en": "Sichuan University",
+      "short_name": "SCU",
+      "tier": "985",
+      "aliases": [
+        "川大",
+        "四川大学",
+        "Sichuan University",
+        "SCU"
+      ],
+      "primary_color": "#9B1C20",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "NING0121/SCU_PPT_template",
+          "branch": "master",
+          "raw_file": "PPT_files/学术报告.pptx"
+        },
+        "beamer": {
+          "repo": "FvNCCR228/SCU-Beamer-Theme",
+          "main_sty": "beamerthemescu.sty"
+        },
+        "beamer_collection_code": "SCU"
+      }
+    },
+    {
+      "id": "uestc",
+      "name_zh": "电子科技大学",
+      "name_en": "University of Electronic Science and Technology of China",
+      "short_name": "UESTC",
+      "tier": "985",
+      "aliases": [
+        "电子科大",
+        "成电",
+        "电子科技大学",
+        "UESTC"
+      ],
+      "primary_color": "#004098",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "wangzhengren/UESTC_Beamer",
+          "main_sty": "UESTC.sty"
+        },
+        "beamer_collection_code": "UESTC"
+      }
+    },
+    {
+      "id": "cqu",
+      "name_zh": "重庆大学",
+      "name_en": "Chongqing University",
+      "short_name": "CQU",
+      "tier": "985",
+      "aliases": [
+        "重大",
+        "重庆大学",
+        "Chongqing University",
+        "CQU"
+      ],
+      "primary_color": "#0055A5",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "Will-hxw/CQU-Beamer-LaTeXPPT",
+          "main_sty": "cqu.sty"
+        },
+        "beamer_collection_code": "CQU"
+      }
+    },
+    {
+      "id": "xjtu",
+      "name_zh": "西安交通大学",
+      "name_en": "Xi'an Jiaotong University",
+      "short_name": "XJTU",
+      "tier": "985",
+      "aliases": [
+        "西安交大",
+        "西交",
+        "西安交通大学",
+        "XJTU"
+      ],
+      "primary_color": "#003D79",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "luhuiwang/Marp-Theme-For-XJTU",
+          "branch": "main",
+          "raw_file": "Slides.pptx"
+        },
+        "beamer": {
+          "repo": "yeliqin666/xjtu-slide-latex-template",
+          "main_sty": "xjtuslide.sty"
+        },
+        "beamer_collection_code": "XJTU"
+      }
+    },
+    {
+      "id": "nwpu",
+      "name_zh": "西北工业大学",
+      "name_en": "Northwestern Polytechnical University",
+      "short_name": "NWPU",
+      "tier": "985",
+      "aliases": [
+        "西工大",
+        "西北工大",
+        "西北工业大学",
+        "NWPU",
+        "NPU"
+      ],
+      "primary_color": "#003F88",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "ruiguoz/NWPU-BEAMER",
+          "main_sty": "nwpubeamer.sty"
+        },
+        "beamer_collection_code": "NPU"
+      }
+    },
+    {
+      "id": "nwafu",
+      "name_zh": "西北农林科技大学",
+      "name_en": "Northwest A&F University",
+      "short_name": "NWAFU",
+      "tier": "985",
+      "aliases": [
+        "西农",
+        "西北农林",
+        "西北农林科技大学",
+        "NWAFU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer_collection_code": "NWAFU"
+      }
+    },
+    {
+      "id": "lzu",
+      "name_zh": "兰州大学",
+      "name_en": "Lanzhou University",
+      "short_name": "LZU",
+      "tier": "985",
+      "aliases": [
+        "兰大",
+        "兰州大学",
+        "Lanzhou",
+        "LZU"
+      ],
+      "primary_color": "#005BAC",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "Monika-shipship/Elegant-LZU-beamer",
+          "main_sty": "lzu.sty"
+        },
+        "beamer_collection_code": "LZU"
+      }
+    },
+    {
+      "id": "bjtu",
+      "name_zh": "北京交通大学",
+      "name_en": "Beijing Jiaotong University",
+      "short_name": "BJTU",
+      "tier": "211",
+      "aliases": [
+        "北交",
+        "北交大",
+        "北京交大",
+        "北京交通大学",
+        "BJTU"
+      ],
+      "primary_color": "#004A8F",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Allenpandas/BJTU-Slides-Template",
+          "branch": "main",
+          "raw_file": "2021-style/PPT001.pptx"
+        },
+        "beamer": {
+          "repo": "Tang1705/BJTU-Beamer",
+          "main_sty": "bjtubeamer/beamercolorthemebjtubeamer.sty"
+        },
+        "beamer_collection_code": "BJTU"
+      }
+    },
+    {
+      "id": "bjut",
+      "name_zh": "北京工业大学",
+      "name_en": "Beijing University of Technology",
+      "short_name": "BJUT",
+      "tier": "211",
+      "aliases": [
+        "北工大",
+        "北京工大",
+        "北京工业大学",
+        "BJUT"
+      ],
+      "primary_color": "#0082C8",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ustb",
+      "name_zh": "北京科技大学",
+      "name_en": "University of Science and Technology Beijing",
+      "short_name": "USTB",
+      "tier": "211",
+      "aliases": [
+        "北科",
+        "北科大",
+        "北京科技大学",
+        "USTB"
+      ],
+      "primary_color": "#004C97",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "ShawniLee/LaTeX-Beamer-USTB",
+          "main_sty": "beamer_nankai/bkcolor.sty"
+        }
+      }
+    },
+    {
+      "id": "buct",
+      "name_zh": "北京化工大学",
+      "name_en": "Beijing University of Chemical Technology",
+      "short_name": "BUCT",
+      "tier": "211",
+      "aliases": [
+        "北化",
+        "北化大",
+        "北京化工大学",
+        "BUCT"
+      ],
+      "primary_color": "#00539B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "bupt",
+      "name_zh": "北京邮电大学",
+      "name_en": "Beijing University of Posts and Telecommunications",
+      "short_name": "BUPT",
+      "tier": "211",
+      "aliases": [
+        "北邮",
+        "北京邮电大学",
+        "BUPT"
+      ],
+      "primary_color": "#004B97",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "bjfu",
+      "name_zh": "北京林业大学",
+      "name_en": "Beijing Forestry University",
+      "short_name": "BJFU",
+      "tier": "211",
+      "aliases": [
+        "北林",
+        "北京林业大学",
+        "BJFU"
+      ],
+      "primary_color": "#006B3C",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Friedchicken-309/bjfu-meetingppt",
+          "branch": "main",
+          "raw_file": "assets/PPT模版.pptx"
+        }
+      }
+    },
+    {
+      "id": "bucm",
+      "name_zh": "北京中医药大学",
+      "name_en": "Beijing University of Chinese Medicine",
+      "short_name": "BUCM",
+      "tier": "211",
+      "aliases": [
+        "北中医",
+        "北京中医药大学",
+        "BUCM"
+      ],
+      "primary_color": "#8C1D24",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "bfsu",
+      "name_zh": "北京外国语大学",
+      "name_en": "Beijing Foreign Studies University",
+      "short_name": "BFSU",
+      "tier": "211",
+      "aliases": [
+        "北外",
+        "北京外国语大学",
+        "BFSU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "cuc",
+      "name_zh": "中国传媒大学",
+      "name_en": "Communication University of China",
+      "short_name": "CUC",
+      "tier": "211",
+      "aliases": [
+        "中传",
+        "传媒大学",
+        "中国传媒大学",
+        "CUC"
+      ],
+      "primary_color": "#0058A3",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "TheoCUC/Beamer_CUC",
+          "main_sty": "CUCStyle.sty"
+        }
+      }
+    },
+    {
+      "id": "cufe",
+      "name_zh": "中央财经大学",
+      "name_en": "Central University of Finance and Economics",
+      "short_name": "CUFE",
+      "tier": "211",
+      "aliases": [
+        "央财",
+        "中财",
+        "中财大",
+        "中央财经大学",
+        "CUFE"
+      ],
+      "primary_color": "#003B7B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "uibe",
+      "name_zh": "对外经济贸易大学",
+      "name_en": "University of International Business and Economics",
+      "short_name": "UIBE",
+      "tier": "211",
+      "aliases": [
+        "贸大",
+        "外经贸",
+        "对外经贸",
+        "对外经济贸易大学",
+        "UIBE"
+      ],
+      "primary_color": "#003E7E",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "bsu",
+      "name_zh": "北京体育大学",
+      "name_en": "Beijing Sport University",
+      "short_name": "BSU",
+      "tier": "211",
+      "aliases": [
+        "北体",
+        "北体大",
+        "北京体育大学",
+        "BSU"
+      ],
+      "primary_color": "#00468C",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ccom",
+      "name_zh": "中央音乐学院",
+      "name_en": "Central Conservatory of Music",
+      "short_name": "CCOM",
+      "tier": "211",
+      "aliases": [
+        "央音",
+        "中央音乐学院",
+        "CCOM"
+      ],
+      "primary_color": "#8E191B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "cupl",
+      "name_zh": "中国政法大学",
+      "name_en": "China University of Political Science and Law",
+      "short_name": "CUPL",
+      "tier": "211",
+      "aliases": [
+        "法大",
+        "中政",
+        "中国政法大学",
+        "CUPL"
+      ],
+      "primary_color": "#8B1528",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ncepu",
+      "name_zh": "华北电力大学",
+      "name_en": "North China Electric Power University",
+      "short_name": "NCEPU",
+      "tier": "211",
+      "aliases": [
+        "华电",
+        "华北电力",
+        "华北电力大学",
+        "NCEPU"
+      ],
+      "primary_color": "#004B97",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "liuzhaoze/NCEPU-beamer-template",
+          "main_sty": "ncepu-beamer.sty"
+        }
+      }
+    },
+    {
+      "id": "cumtb",
+      "name_zh": "中国矿业大学（北京）",
+      "name_en": "China University of Mining and Technology-Beijing",
+      "short_name": "CUMTB",
+      "tier": "211",
+      "aliases": [
+        "矿大北京",
+        "中国矿大北京",
+        "中国矿业大学北京",
+        "中国矿业大学（北京）",
+        "CUMTB"
+      ],
+      "primary_color": "#00539B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "cupb",
+      "name_zh": "中国石油大学（北京）",
+      "name_en": "China University of Petroleum-Beijing",
+      "short_name": "CUPB",
+      "tier": "211",
+      "aliases": [
+        "石大北京",
+        "中石油北京",
+        "中国石油大学北京",
+        "中国石油大学（北京）",
+        "CUPB",
+        "CUP"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "cugb",
+      "name_zh": "中国地质大学（北京）",
+      "name_en": "China University of Geosciences-Beijing",
+      "short_name": "CUGB",
+      "tier": "211",
+      "aliases": [
+        "地大北京",
+        "中国地大北京",
+        "中国地质大学北京",
+        "中国地质大学（北京）",
+        "CUGB"
+      ],
+      "primary_color": "#00539B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "tmu",
+      "name_zh": "天津医科大学",
+      "name_en": "Tianjin Medical University",
+      "short_name": "TMU",
+      "tier": "211",
+      "aliases": [
+        "天医",
+        "天医大",
+        "天津医科大学",
+        "TMU"
+      ],
+      "primary_color": "#005596",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "hebut",
+      "name_zh": "河北工业大学",
+      "name_en": "Hebei University of Technology",
+      "short_name": "HEBUT",
+      "tier": "211",
+      "aliases": [
+        "河工大",
+        "河北工大",
+        "河北工业大学",
+        "HEBUT"
+      ],
+      "primary_color": "#004B97",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "tyut",
+      "name_zh": "太原理工大学",
+      "name_en": "Taiyuan University of Technology",
+      "short_name": "TYUT",
+      "tier": "211",
+      "aliases": [
+        "太理",
+        "太原理工",
+        "太原理工大学",
+        "TYUT"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "imu",
+      "name_zh": "内蒙古大学",
+      "name_en": "Inner Mongolia University",
+      "short_name": "IMU",
+      "tier": "211",
+      "aliases": [
+        "内大",
+        "内蒙古大学",
+        "IMU"
+      ],
+      "primary_color": "#005BAC",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "lnu",
+      "name_zh": "辽宁大学",
+      "name_en": "Liaoning University",
+      "short_name": "LNU",
+      "tier": "211",
+      "aliases": [
+        "辽大",
+        "辽宁大学",
+        "LNU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "dlmu",
+      "name_zh": "大连海事大学",
+      "name_en": "Dalian Maritime University",
+      "short_name": "DLMU",
+      "tier": "211",
+      "aliases": [
+        "大海大",
+        "海事",
+        "大连海事",
+        "大连海事大学",
+        "DLMU"
+      ],
+      "primary_color": "#003D82",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ybu",
+      "name_zh": "延边大学",
+      "name_en": "Yanbian University",
+      "short_name": "YBU",
+      "tier": "211",
+      "aliases": [
+        "延大",
+        "延边大学",
+        "YBU"
+      ],
+      "primary_color": "#005596",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "nenu",
+      "name_zh": "东北师范大学",
+      "name_en": "Northeast Normal University",
+      "short_name": "NENU",
+      "tier": "211",
+      "aliases": [
+        "东师",
+        "东北师大",
+        "东北师范大学",
+        "NENU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "hrbeu",
+      "name_zh": "哈尔滨工程大学",
+      "name_en": "Harbin Engineering University",
+      "short_name": "HRBEU",
+      "tier": "211",
+      "aliases": [
+        "哈工程",
+        "哈尔滨工程大学",
+        "HEU",
+        "HRBEU"
+      ],
+      "primary_color": "#003F88",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "neau",
+      "name_zh": "东北农业大学",
+      "name_en": "Northeast Agricultural University",
+      "short_name": "NEAU",
+      "tier": "211",
+      "aliases": [
+        "东农",
+        "东北农大",
+        "东北农业大学",
+        "NEAU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "nefu",
+      "name_zh": "东北林业大学",
+      "name_en": "Northeast Forestry University",
+      "short_name": "NEFU",
+      "tier": "211",
+      "aliases": [
+        "东林",
+        "东北林大",
+        "东北林业大学",
+        "NEFU"
+      ],
+      "primary_color": "#006B3C",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ecust",
+      "name_zh": "华东理工大学",
+      "name_en": "East China University of Science and Technology",
+      "short_name": "ECUST",
+      "tier": "211",
+      "aliases": [
+        "华理",
+        "华东理工",
+        "华东理工大学",
+        "ECUST"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "dhu",
+      "name_zh": "东华大学",
+      "name_en": "Donghua University",
+      "short_name": "DHU",
+      "tier": "211",
+      "aliases": [
+        "东华",
+        "东华大学",
+        "DHU"
+      ],
+      "primary_color": "#9B0000",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "sisu",
+      "name_zh": "上海外国语大学",
+      "name_en": "Shanghai International Studies University",
+      "short_name": "SISU",
+      "tier": "211",
+      "aliases": [
+        "上外",
+        "上海外国语大学",
+        "SISU"
+      ],
+      "primary_color": "#004B97",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "sufe",
+      "name_zh": "上海财经大学",
+      "name_en": "Shanghai University of Finance and Economics",
+      "short_name": "SUFE",
+      "tier": "211",
+      "aliases": [
+        "上财",
+        "上海财大",
+        "上海财经大学",
+        "SUFE"
+      ],
+      "primary_color": "#9B1B30",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "shu",
+      "name_zh": "上海大学",
+      "name_en": "Shanghai University",
+      "short_name": "SHU",
+      "tier": "211",
+      "aliases": [
+        "上大",
+        "上海大学",
+        "SHU"
+      ],
+      "primary_color": "#004A8F",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "golitter/shu-beamer-template",
+          "branch": "main",
+          "raw_file": "docs/源模板.pptx"
+        },
+        "beamer": {
+          "repo": "golitter/shu-beamer-template",
+          "main_sty": "beamerthemeSHU.sty"
+        }
+      }
+    },
+    {
+      "id": "smmu",
+      "name_zh": "海军军医大学",
+      "name_en": "Naval Medical University",
+      "short_name": "SMMU",
+      "tier": "211",
+      "aliases": [
+        "海医大",
+        "二军医",
+        "第二军医大学",
+        "海军军医大学",
+        "SMMU",
+        "NMU"
+      ],
+      "primary_color": "#003B7B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "suda",
+      "name_zh": "苏州大学",
+      "name_en": "Soochow University",
+      "short_name": "SUDA",
+      "tier": "211",
+      "aliases": [
+        "苏大",
+        "苏州大学",
+        "Soochow",
+        "SUDA"
+      ],
+      "primary_color": "#A6192E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "ymliucs/SUDA-Beamer-Theme",
+          "main_sty": "suda.sty"
+        }
+      }
+    },
+    {
+      "id": "nuaa",
+      "name_zh": "南京航空航天大学",
+      "name_en": "Nanjing University of Aeronautics and Astronautics",
+      "short_name": "NUAA",
+      "tier": "211",
+      "aliases": [
+        "南航",
+        "南京航空航天大学",
+        "NUAA"
+      ],
+      "primary_color": "#00468C",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "njust",
+      "name_zh": "南京理工大学",
+      "name_en": "Nanjing University of Science and Technology",
+      "short_name": "NJUST",
+      "tier": "211",
+      "aliases": [
+        "南理工",
+        "南京理工",
+        "南京理工大学",
+        "NJUST"
+      ],
+      "primary_color": "#660874",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "Andrew5c/NJUST-beamer-LaTeX",
+          "main_sty": "beamerthemeucas.sty"
+        }
+      }
+    },
+    {
+      "id": "cumt",
+      "name_zh": "中国矿业大学",
+      "name_en": "China University of Mining and Technology",
+      "short_name": "CUMT",
+      "tier": "211",
+      "aliases": [
+        "矿大",
+        "中国矿大",
+        "中国矿业大学",
+        "矿大徐州",
+        "CUMT"
+      ],
+      "primary_color": "#00539B",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "Richard110206/CUMT-Beamer-Template",
+          "main_sty": "CUMT-campus.sty"
+        }
+      }
+    },
+    {
+      "id": "hhu",
+      "name_zh": "河海大学",
+      "name_en": "Hohai University",
+      "short_name": "HHU",
+      "tier": "211",
+      "aliases": [
+        "河海",
+        "河海大学",
+        "Hohai",
+        "HHU"
+      ],
+      "primary_color": "#0055A5",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Mizera-Mondo/HHU-Slides-Template",
+          "branch": "main",
+          "raw_file": "main.pptx"
+        }
+      }
+    },
+    {
+      "id": "jiangnan",
+      "name_zh": "江南大学",
+      "name_en": "Jiangnan University",
+      "short_name": "JNU-WX",
+      "tier": "211",
+      "aliases": [
+        "江南",
+        "江大",
+        "江南大学",
+        "Jiangnan"
+      ],
+      "primary_color": "#9E1B32",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "njau",
+      "name_zh": "南京农业大学",
+      "name_en": "Nanjing Agricultural University",
+      "short_name": "NJAU",
+      "tier": "211",
+      "aliases": [
+        "南农",
+        "南京农大",
+        "南京农业大学",
+        "NJAU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "saulgoodm9/njau-beamer",
+          "main_sty": "njau.sty"
+        }
+      }
+    },
+    {
+      "id": "cpu",
+      "name_zh": "中国药科大学",
+      "name_en": "China Pharmaceutical University",
+      "short_name": "CPU",
+      "tier": "211",
+      "aliases": [
+        "药大",
+        "中农大药",
+        "中国药大",
+        "中国药科大学",
+        "CPU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "njnu",
+      "name_zh": "南京师范大学",
+      "name_en": "Nanjing Normal University",
+      "short_name": "NJNU",
+      "tier": "211",
+      "aliases": [
+        "南师",
+        "南师大",
+        "南京师大",
+        "南京师范大学",
+        "NJNU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ahu",
+      "name_zh": "安徽大学",
+      "name_en": "Anhui University",
+      "short_name": "AHU",
+      "tier": "211",
+      "aliases": [
+        "安大",
+        "安徽大学",
+        "AHU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "hfut",
+      "name_zh": "合肥工业大学",
+      "name_en": "Hefei University of Technology",
+      "short_name": "HFUT",
+      "tier": "211",
+      "aliases": [
+        "合工大",
+        "合肥工大",
+        "合肥工业大学",
+        "HFUT"
+      ],
+      "primary_color": "#9B1B30",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "cita-777/hfut-awesome-marp-theme",
+          "branch": "master",
+          "raw_file": "assets/example3.pptx"
+        },
+        "beamer": {
+          "repo": "sxhfut/Beamer-HFUT",
+          "main_sty": "beamerthemehfut.sty"
+        }
+      }
+    },
+    {
+      "id": "fzu",
+      "name_zh": "福州大学",
+      "name_en": "Fuzhou University",
+      "short_name": "FZU",
+      "tier": "211",
+      "aliases": [
+        "福大",
+        "福州大学",
+        "Fuzhou",
+        "FZU"
+      ],
+      "primary_color": "#9B0000",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "yJader/FZU-SINTEF-Beamer-Template",
+          "main_sty": "beamerthemesintef.sty"
+        }
+      }
+    },
+    {
+      "id": "ncu",
+      "name_zh": "南昌大学",
+      "name_en": "Nanchang University",
+      "short_name": "NCU",
+      "tier": "211",
+      "aliases": [
+        "昌大",
+        "南昌大学",
+        "NCU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "upc",
+      "name_zh": "中国石油大学（华东）",
+      "name_en": "China University of Petroleum (East China)",
+      "short_name": "UPC",
+      "tier": "211",
+      "aliases": [
+        "石大",
+        "石大华东",
+        "中石油华东",
+        "中国石油大学华东",
+        "中国石油大学（华东）",
+        "UPC"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "zzu",
+      "name_zh": "郑州大学",
+      "name_en": "Zhengzhou University",
+      "short_name": "ZZU",
+      "tier": "211",
+      "aliases": [
+        "郑大",
+        "郑州大学",
+        "Zhengzhou",
+        "ZZU"
+      ],
+      "primary_color": "#9E1B32",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "cranbs/ZZU_PPT_Template",
+          "branch": "main",
+          "raw_file": "zzu_ppt_template.pptx"
+        },
+        "beamer": {
+          "repo": "zouchenzhen/zzu-beamer-template",
+          "main_sty": "zzubeamer.sty"
+        }
+      }
+    },
+    {
+      "id": "whut",
+      "name_zh": "武汉理工大学",
+      "name_en": "Wuhan University of Technology",
+      "short_name": "WHUT",
+      "tier": "211",
+      "aliases": [
+        "武理",
+        "武理工",
+        "武汉理工",
+        "武汉理工大学",
+        "WHUT"
+      ],
+      "primary_color": "#004A8F",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "cug",
+      "name_zh": "中国地质大学（武汉）",
+      "name_en": "China University of Geosciences (Wuhan)",
+      "short_name": "CUG",
+      "tier": "211",
+      "aliases": [
+        "地大",
+        "地大武汉",
+        "中国地大",
+        "中国地质大学",
+        "中国地质大学武汉",
+        "中国地质大学（武汉）",
+        "CUG"
+      ],
+      "primary_color": "#00539B",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "lusunn111/CUG-Template",
+          "branch": "main",
+          "raw_file": "lusunn111 的 CUGPPT 模板.pptx"
+        }
+      }
+    },
+    {
+      "id": "hzau",
+      "name_zh": "华中农业大学",
+      "name_en": "Huazhong Agricultural University",
+      "short_name": "HZAU",
+      "tier": "211",
+      "aliases": [
+        "华农",
+        "华中农大",
+        "华中农业大学",
+        "HZAU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Makarovcold/HZAU-Graduation-Templates",
+          "branch": "main",
+          "raw_file": "ppt/HZAU-Defense-Template.pptx"
+        }
+      }
+    },
+    {
+      "id": "ccnu",
+      "name_zh": "华中师范大学",
+      "name_en": "Central China Normal University",
+      "short_name": "CCNU",
+      "tier": "211",
+      "aliases": [
+        "华师",
+        "华中师大",
+        "华中师范大学",
+        "CCNU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "cnkjw/CCNU_BeamerTemplate",
+          "main_sty": "ccnu.sty"
+        }
+      }
+    },
+    {
+      "id": "zuel",
+      "name_zh": "中南财经政法大学",
+      "name_en": "Zhongnan University of Economics and Law",
+      "short_name": "ZUEL",
+      "tier": "211",
+      "aliases": [
+        "中南财",
+        "中南大",
+        "中南财经政法大学",
+        "ZUEL"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "hunnu",
+      "name_zh": "湖南师范大学",
+      "name_en": "Hunan Normal University",
+      "short_name": "HUNNU",
+      "tier": "211",
+      "aliases": [
+        "湖师大",
+        "湖南师大",
+        "湖南师范大学",
+        "HUNNU"
+      ],
+      "primary_color": "#9B0000",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "ljmdzyx1985/HUNNU_Beamer",
+          "main_sty": "beamerthemeHUNNUstyle.sty"
+        }
+      }
+    },
+    {
+      "id": "jnu",
+      "name_zh": "暨南大学",
+      "name_en": "Jinan University",
+      "short_name": "JNU",
+      "tier": "211",
+      "aliases": [
+        "暨大",
+        "暨南大学",
+        "Jinan University",
+        "JNU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "scnu",
+      "name_zh": "华南师范大学",
+      "name_en": "South China Normal University",
+      "short_name": "SCNU",
+      "tier": "211",
+      "aliases": [
+        "华南师大",
+        "华师广州",
+        "华南师范大学",
+        "SCNU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "Elitedj/SCNU_BeamerTemplate",
+          "main_sty": "scnu.sty"
+        }
+      }
+    },
+    {
+      "id": "gxu",
+      "name_zh": "广西大学",
+      "name_en": "Guangxi University",
+      "short_name": "GXU",
+      "tier": "211",
+      "aliases": [
+        "西大",
+        "广电西大",
+        "广西大学",
+        "GXU"
+      ],
+      "primary_color": "#004A8F",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "hainanu",
+      "name_zh": "海南大学",
+      "name_en": "Hainan University",
+      "short_name": "HNU-HN",
+      "tier": "211",
+      "aliases": [
+        "海大海南",
+        "海南大学",
+        "Hainanu",
+        "HAINANU"
+      ],
+      "primary_color": "#005BAC",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "swu",
+      "name_zh": "西南大学",
+      "name_en": "Southwest University",
+      "short_name": "SWU",
+      "tier": "211",
+      "aliases": [
+        "西南大",
+        "西南大学",
+        "SWU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "huangjunjie-cs/college-swu-beamer",
+          "main_sty": "college_swu_beamer/beamerthemesintef.sty"
+        }
+      }
+    },
+    {
+      "id": "sicau",
+      "name_zh": "四川农业大学",
+      "name_en": "Sichuan Agricultural University",
+      "short_name": "SICAU",
+      "tier": "211",
+      "aliases": [
+        "川农",
+        "四川农大",
+        "四川农业大学",
+        "SICAU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "xiao-yuling/SICAU-Beamer",
+          "main_sty": "SICAUBeamer.sty"
+        }
+      }
+    },
+    {
+      "id": "swjtu",
+      "name_zh": "西南交通大学",
+      "name_en": "Southwest Jiaotong University",
+      "short_name": "SWJTU",
+      "tier": "211",
+      "aliases": [
+        "西南交大",
+        "西南交通大学",
+        "SWJTU"
+      ],
+      "primary_color": "#004A8F",
+      "pptx_availability": "intranet_only",
+      "sources": {
+        "beamer": {
+          "repo": "Solar-WU/SWJTU_Slides_Template",
+          "main_sty": "swjtu.sty"
+        }
+      }
+    },
+    {
+      "id": "swufe",
+      "name_zh": "西南财经大学",
+      "name_en": "Southwestern University of Finance and Economics",
+      "short_name": "SWUFE",
+      "tier": "211",
+      "aliases": [
+        "西财",
+        "西南财大",
+        "西南财经大学",
+        "SWUFE"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "gzu",
+      "name_zh": "贵州大学",
+      "name_en": "Guizhou University",
+      "short_name": "GZU",
+      "tier": "211",
+      "aliases": [
+        "贵大",
+        "贵州大学",
+        "GZU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ynu",
+      "name_zh": "云南大学",
+      "name_en": "Yunnan University",
+      "short_name": "YNU",
+      "tier": "211",
+      "aliases": [
+        "云大",
+        "云南大学",
+        "YNU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "utibet",
+      "name_zh": "西藏大学",
+      "name_en": "Tibet University",
+      "short_name": "UTIBET",
+      "tier": "211",
+      "aliases": [
+        "藏大",
+        "西藏大学",
+        "UTIBET"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "nwu",
+      "name_zh": "西北大学",
+      "name_en": "Northwest University",
+      "short_name": "NWU",
+      "tier": "211",
+      "aliases": [
+        "西大西安",
+        "西北大学",
+        "NWU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "xidian",
+      "name_zh": "西安电子科技大学",
+      "name_en": "Xidian University",
+      "short_name": "XDU",
+      "tier": "211",
+      "aliases": [
+        "西电",
+        "西安电子科技大学",
+        "Xidian",
+        "XDU"
+      ],
+      "primary_color": "#9B0000",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "dota-109/Xidian-University-thesis-defense-PPT-template",
+          "branch": "main",
+          "raw_file": "xdu_template_dota109.pptx"
+        },
+        "beamer": {
+          "repo": "ayhe123/XDUbeamer-unofficial",
+          "main_sty": "XDUbeamer.sty"
+        }
+      }
+    },
+    {
+      "id": "chd",
+      "name_zh": "长安大学",
+      "name_en": "Chang'an University",
+      "short_name": "CHD",
+      "tier": "211",
+      "aliases": [
+        "长大",
+        "长安大学",
+        "CHD"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "snnu",
+      "name_zh": "陕西师范大学",
+      "name_en": "Shaanxi Normal University",
+      "short_name": "SNNU",
+      "tier": "211",
+      "aliases": [
+        "陕师大",
+        "陕西师大",
+        "陕西师范大学",
+        "SNNU"
+      ],
+      "primary_color": "#8E191B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "fmmu",
+      "name_zh": "空军军医大学",
+      "name_en": "Air Force Medical University",
+      "short_name": "FMMU",
+      "tier": "211",
+      "aliases": [
+        "空医大",
+        "四军医",
+        "第四军医大学",
+        "空军军医大学",
+        "FMMU",
+        "AFMU"
+      ],
+      "primary_color": "#003B7B",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "qhu",
+      "name_zh": "青海大学",
+      "name_en": "Qinghai University",
+      "short_name": "QHU",
+      "tier": "211",
+      "aliases": [
+        "青大",
+        "青海大学",
+        "QHU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "nxu",
+      "name_zh": "宁夏大学",
+      "name_en": "Ningxia University",
+      "short_name": "NXU",
+      "tier": "211",
+      "aliases": [
+        "宁大",
+        "宁夏大学",
+        "NXU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "xju",
+      "name_zh": "新疆大学",
+      "name_en": "Xinjiang University",
+      "short_name": "XJU",
+      "tier": "211",
+      "aliases": [
+        "新大",
+        "新疆大学",
+        "XJU"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "shzu",
+      "name_zh": "石河子大学",
+      "name_en": "Shihezi University",
+      "short_name": "SHZU",
+      "tier": "211",
+      "aliases": [
+        "石大新疆",
+        "石河子",
+        "石河子大学",
+        "SHZU"
+      ],
+      "primary_color": "#00693E",
+      "pptx_availability": "intranet_only",
+      "sources": {}
+    },
+    {
+      "id": "ucas",
+      "name_zh": "中国科学院大学",
+      "name_en": "University of Chinese Academy of Sciences",
+      "short_name": "UCAS",
+      "tier": "double-first-class",
+      "aliases": [
+        "国科大",
+        "中国科学院大学",
+        "中科院大学",
+        "UCAS",
+        "中科院"
+      ],
+      "primary_color": "#004B8D",
+      "pptx_availability": "public",
+      "sources": {
+        "pptx": {
+          "repo": "Kyushh0521/UCAS_PPT",
+          "branch": "main",
+          "raw_file": "学术色块导航栏.pptx"
+        },
+        "marp": {
+          "repo": "szw0407/Marp-Theme-for-UCAS",
+          "css_file": "themes/UCASSimple.css",
+          "theme_name": "UCASSimple"
+        },
+        "beamer": {
+          "repo": "zondie17/UCAS_Beamer",
+          "main_sty": "ucas.sty"
+        }
+      }
+    }
+  ]
+}

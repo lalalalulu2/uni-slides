@@ -1,0 +1,64 @@
+{
+  "id": "pku",
+  "name_zh": "北京大学",
+  "name_en": "Peking University",
+  "short_name": "PKU",
+  "archetype": "pku-classic",
+  "aliases": ["北大", "北京大学", "Peking", "PKU"],
+  "motto": "思想自由，兼容并包",
+  "colors": {
+    "primary": "#800000",
+    "primary_dark": "#400000",
+    "secondary": "#600000",
+    "accent": "#9A742B",
+    "background": "#FFFFFF",
+    "surface": "#FAF7F7",
+    "text": "#1A1A1A",
+    "muted": "#595959",
+    "border": "#E2DADA",
+    "on_primary": "#FFFFFF"
+  },
+  "typography": {
+    "heading_zh": "Heiti SC, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "body_zh": "Heiti SC, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "heading_en": "Helvetica Neue, Arial, sans-serif",
+    "body_en": "Helvetica Neue, Arial, sans-serif",
+    "mono": "Menlo, Consolas, monospace",
+    "pptx_heading_font": "Microsoft YaHei",
+    "pptx_body_font": "Microsoft YaHei"
+  },
+  "branding": {
+    "logo_path": "upstream/assets/logo.png",
+    "logo_monogram": "PKU",
+    "footer_template": "{school_zh} · {venue}"
+  },
+  "pptx": {
+    "template_path": "upstream/pptx/template.pptx",
+    "template_kind": "clone_slides",
+    "aspect_ratio": "16:9",
+    "prototype_slides": {
+      "cover": 0,
+      "content": 1,
+      "closing": 3
+    },
+    "layout_map": {}
+  },
+  "marp": {
+    "mode": "pku_simple",
+    "upstream_dir": "upstream/marp",
+    "css_file": "themes/PKUSimple.css",
+    "theme_name": "PKUSimple"
+  },
+  "latex": {
+    "upstream_mode": "pku_infaaa",
+    "upstream_dir": "upstream/beamer",
+    "theme_sty": "upstream/beamer/PekingU.sty",
+    "use_ctex": true,
+    "community_repo_hint": "https://github.com/inFaaa/PKU-Beamer-Theme"
+  },
+  "official_resources": {
+    "vi_portal_url": "https://vim.pku.edu.cn/",
+    "upstream_beamer": "https://github.com/inFaaa/PKU-Beamer-Theme (PekingU.sty)",
+    "vi_portal_note": "基于 PKU-Beamer-Theme 真实版式与北大红 (#800000 / #400000) 规范构建；官方 ppt模板.zip 可从 vim.pku.edu.cn 下载并通过 --template 传入。"
+  }
+}

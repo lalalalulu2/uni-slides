@@ -1,0 +1,74 @@
+{
+  "id": "ustc",
+  "name_zh": "中国科学技术大学",
+  "name_en": "University of Science and Technology of China",
+  "short_name": "USTC",
+  "archetype": "ustc-academic",
+  "aliases": ["中科大", "科大", "中国科大", "中国科学技术大学", "USTC"],
+  "motto": "红专并进，理实交融",
+  "colors": {
+    "primary": "#004098",
+    "primary_dark": "#002B6B",
+    "secondary": "#254AA5",
+    "accent": "#4D74C8",
+    "background": "#FFFFFF",
+    "surface": "#F4F7FC",
+    "text": "#1A1A1A",
+    "muted": "#595959",
+    "border": "#D4DFEE",
+    "on_primary": "#FFFFFF"
+  },
+  "typography": {
+    "heading_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "body_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "heading_en": "Arial, Helvetica Neue, sans-serif",
+    "body_en": "Arial, Helvetica Neue, sans-serif",
+    "mono": "Menlo, Consolas, monospace",
+    "pptx_heading_font": "Microsoft YaHei",
+    "pptx_body_font": "Microsoft YaHei"
+  },
+  "branding": {
+    "logo_path": "upstream/assets/logo.png",
+    "logo_white_path": "upstream/assets/logo_white.png",
+    "wordmark_path": "upstream/assets/wordmark.png",
+    "wordmark_white_path": "upstream/assets/wordmark_white.png",
+    "logo_monogram": "USTC",
+    "footer_template": "{school_zh} · {venue}"
+  },
+  "pptx": {
+    "template_path": "upstream/pptx/template.pptx",
+    "template_kind": "clone_slides",
+    "aspect_ratio": "16:9",
+    "prototype_slides": {
+      "cover": 0,
+      "toc": 1,
+      "section": 2,
+      "content": 9,
+      "two_column": 4,
+      "figure": 4,
+      "cards": 5,
+      "timeline": 7,
+      "table": 9,
+      "closing": 14
+    },
+    "layout_map": {}
+  },
+  "marp": {
+    "mode": "ustc_marp",
+    "upstream_dir": "upstream/marp",
+    "css_file": null,
+    "theme_name": "default"
+  },
+  "latex": {
+    "upstream_mode": "ustc_ustctug",
+    "upstream_dir": "upstream/beamer",
+    "theme_sty": "upstream/beamer/ustcbeamer.sty",
+    "use_ctex": true,
+    "community_repo_hint": "https://github.com/ustctug/ustcbeamer & https://github.com/zsc58/ustc-ppt-template"
+  },
+  "official_resources": {
+    "upstream_pptx": "https://github.com/zsc58/ustc-ppt-template (MIT)",
+    "upstream_beamer": "https://github.com/ustctug/ustcbeamer",
+    "vi_portal_note": "基于 ustc-ppt-template（斜切导航栏 + 科大蓝弧线底栏）与 ustctug/ustcbeamer 真实规范构建。"
+  }
+}

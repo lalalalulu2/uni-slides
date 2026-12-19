@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uni-slides.local/schemas/deck_ir.schema.json",
+  "title": "Uni-Slides Deck Intermediate Representation (Slide IR)",
+  "type": "object",
+  "required": ["schema_version", "meta", "slides"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "meta": {
+      "type": "object",
+      "required": ["title", "author"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "author": { "type": "string", "minLength": 1 },
+        "affiliation": { "type": "string" },
+        "advisor": { "type": "string" },
+        "date": { "type": "string" },
+        "venue": { "type": "string" },
+        "scenario": {
+          "type": "string",
+          "enum": ["thesis_defense", "proposal", "course_report", "seminar", "competition", "general"],
+          "default": "general"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["zh-CN", "en-US"],
+          "default": "zh-CN"
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": ["16:9", "4:3"],
+          "default": "16:9"
+        },
+        "school_hint": { "type": "string" },
+        "footer_text": { "type": "string" }
+      }
+    },
+    "slides": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["layout"],
+        "properties": {
+          "id": { "type": "string" },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "toc",
+              "section",
+              "content",
+              "two_column",
+              "cards",
+              "table",
+              "figure",
+              "formula",
+              "timeline",
+              "references",
+              "closing"
+            ]
+          },
+          "section": { "type": "string" },
+          "kicker": { "type": "string" },
+          "title": { "type": "string" },
+          "subtitle": { "type": "string" },
+          "lead": { "type": "string" },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "required": ["text"],
+                  "properties": {
+                    "label": { "type": "string" },
+                    "text": { "type": "string" },
+                    "sub": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "callout": {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+              "title": { "type": "string" },
+              "text": { "type": "string" }
+            }
+          },
+          "left": { "$ref": "#/$defs/columnBlock" },
+          "right": { "$ref": "#/$defs/columnBlock" },
+          "cards": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["title"],
+              "properties": {
+                "badge": { "type": "string" },
+                "title": { "type": "string" },
+                "metric": { "type": "string" },
+                "text": { "type": "string" },
+                "bullets": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              }
+            }
+          },
+          "table": {
+            "type": "object",
+            "required": ["headers", "rows"],
+            "properties": {
+              "headers": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" }
+              },
+              "rows": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              },
+              "highlight_row": { "type": "integer", "minimum": 0 },
+              "caption": { "type": "string" }
+            }
+          },
+          "figure": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string" },
+              "chart": { "$ref": "#/$defs/chartSpec" },
+              "caption": { "type": "string" },
+              "takeaways": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          },
+          "formula": {
+            "type": "object",
+            "required": ["latex"],
+            "properties": {
+              "latex": { "type": "string", "minLength": 1 },
+              "description": { "type": "string" },
+              "symbols": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["symbol", "meaning"],
+                  "properties": {
+                    "symbol": { "type": "string" },
+                    "meaning": { "type": "string" }
+                  }
+                }
+              },
+              "note": { "type": "string" }
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": ["period", "title"],
+              "properties": {
+                "period": { "type": "string" },
+                "title": { "type": "string" },
+                "detail": { "type": "string" },
+                "status": {
+                  "type": "string",
+                  "enum": ["done", "current", "upcoming"]
+                }
+              }
+            }
+          },
+          "toc_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title"],
+              "properties": {
+                "index": { "type": "string" },
+                "title": { "type": "string" },
+                "desc": { "type": "string" }
+              }
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "email": { "type": "string" },
+              "github": { "type": "string" },
+              "homepage": { "type": "string" },
+              "thanks_text": { "type": "string" }
+            }
+          },
+          "speaker_notes": { "type": "string" },
+          "qa_predictions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["q", "a"],
+              "properties": {
+                "q": { "type": "string" },
+                "a": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "columnBlock": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "text": { "type": "string" },
+        "bullets": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "image": { "type": "string" },
+        "chart": { "$ref": "#/$defs/chartSpec" },
+        "caption": { "type": "string" },
+        "code": { "type": "string" },
+        "latex": { "type": "string" }
+      }
+    },
+    "chartSpec": {
+      "type": "object",
+      "required": ["type", "labels", "series"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["bar", "grouped_bar", "horizontal_bar", "line"]
+        },
+        "title": { "type": "string" },
+        "x_label": { "type": "string" },
+        "y_label": { "type": "string" },
+        "labels": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "series": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "values"],
+            "properties": {
+              "name": { "type": "string" },
+              "values": {
+                "type": "array",
+                "items": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

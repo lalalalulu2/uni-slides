@@ -1,0 +1,7 @@
+{
+  "name": "uni-slides-skill",
+  "private": true,
+  "dependencies": {
+    "@marp-team/marp-cli": "^4.0.0"
+  }
+}

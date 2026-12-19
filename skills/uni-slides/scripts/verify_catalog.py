@@ -1,0 +1,188 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
+"""Validate templates/catalog.json schema integrity and optionally check upstream link health."""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from common import TEMPLATES_DIR
+
+CATALOG_PATH = TEMPLATES_DIR / "catalog.json"
+GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+
+
+def _check_raw_url(repo: str, branch: str, raw_file: str) -> tuple[bool, str]:
+    """Verify exact branch & file existence on official github.com via blobless git tree check."""
+    enc = "/".join(urllib.parse.quote(seg) for seg in raw_file.split("/"))
+    url = f"https://github.com/{repo}/blob/{branch}/{enc}"
+    with tempfile.TemporaryDirectory(prefix="unislides_chk_") as td:
+        p = subprocess.run(
+            [
+                "git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout",
+                "--branch", branch, f"https://github.com/{repo}.git", td,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=25,
+            env=GIT_ENV,
+        )
+        if p.returncode != 0:
+            return False, url
+        ls = subprocess.run(
+            ["git", "-C", td, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD", "--", raw_file],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=GIT_ENV,
+        )
+        found = any(line.strip() == raw_file for line in ls.stdout.splitlines())
+        return (ls.returncode == 0 and found), url
+
+
+def _check_git_repo(repo: str) -> tuple[bool, str]:
+    url = f"https://github.com/{repo}.git"
+    p = subprocess.run(
+        ["git", "ls-remote", "--exit-code", url, "HEAD"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        env=GIT_ENV,
+    )
+    return p.returncode == 0, url
+
+
+def verify_catalog(catalog_path: Path = CATALOG_PATH, check_remote: bool = False, workers: int = 8) -> dict[str, Any]:
+    data = json.loads(catalog_path.read_text(encoding="utf-8"))
+    unis = data.get("universities", [])
+    errors: list[str] = []
+    remote_failures: list[dict[str, str]] = []
+    remote_tasks: list[tuple[str, str, tuple[str, ...]]] = []
+    seen_ids: set[str] = set()
+    counts = {
+        "total": len(unis),
+        "tier_985": 0,
+        "tier_211": 0,
+        "pptx": 0,
+        "pptx_intranet_only": 0,
+        "marp": 0,
+        "beamer": 0,
+        "beamer_collection": 0,
+    }
+
+    for idx, u in enumerate(unis):
+        uid = u.get("id", "")
+        if not uid or not re.fullmatch(r"[a-z0-9\-]+", uid):
+            errors.append(f"Entry #{idx}: invalid id '{uid}'")
+        elif uid in seen_ids:
+            errors.append(f"Duplicate university id '{uid}'")
+        seen_ids.add(uid)
+
+        tier = u.get("tier")
+        if tier == "985":
+            counts["tier_985"] += 1
+        elif tier == "211":
+            counts["tier_211"] += 1
+
+        if not u.get("name_zh"):
+            errors.append(f"'{uid}': missing name_zh")
+        if not u.get("aliases"):
+            errors.append(f"'{uid}': missing aliases")
+        pc = u.get("primary_color", "")
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", pc):
+            errors.append(f"'{uid}': invalid primary_color '{pc}'")
+
+        sources = u.get("sources") or {}
+        pptx_avail = u.get("pptx_availability", "public" if "pptx" in sources else "intranet_only")
+        if pptx_avail not in ("public", "intranet_only"):
+            errors.append(f"'{uid}': invalid pptx_availability '{pptx_avail}'")
+        if not sources and pptx_avail != "intranet_only":
+            errors.append(f"'{uid}': empty sources without pptx_availability='intranet_only'")
+        if "pptx" not in sources and pptx_avail == "intranet_only":
+            counts["pptx_intranet_only"] += 1
+
+        if "pptx" in sources:
+            counts["pptx"] += 1
+            spec = sources["pptx"]
+            if not spec.get("repo") or not spec.get("raw_file"):
+                errors.append(f"'{uid}': pptx source must specify repo and raw_file")
+            elif check_remote:
+                remote_tasks.append((uid, "pptx", (spec["repo"], spec.get("branch", "main"), spec["raw_file"])))
+
+        if "marp" in sources:
+            counts["marp"] += 1
+            spec = sources["marp"]
+            if not spec.get("repo"):
+                errors.append(f"'{uid}': marp source missing repo")
+            elif check_remote:
+                remote_tasks.append((uid, "marp", (spec["repo"],)))
+
+        if "beamer" in sources:
+            counts["beamer"] += 1
+            spec = sources["beamer"]
+            if not spec.get("repo") or not spec.get("main_sty"):
+                errors.append(f"'{uid}': beamer source must specify repo and main_sty")
+            elif check_remote:
+                remote_tasks.append((uid, "beamer", (spec["repo"],)))
+
+        if "beamer_collection_code" in sources:
+            counts["beamer_collection"] += 1
+
+    if check_remote and remote_tasks:
+        def _run_check(task: tuple[str, str, tuple[str, ...]]) -> dict[str, str] | None:
+            uid, fmt, params = task
+            try:
+                if fmt == "pptx":
+                    ok, url = _check_raw_url(params[0], params[1], params[2])
+                else:
+                    ok, url = _check_git_repo(params[0])
+            except Exception as exc:
+                return {"school": uid, "format": fmt, "url": f"{params[0]} ({exc})"}
+            return None if ok else {"school": uid, "format": fmt, "url": url}
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            for fail in ex.map(_run_check, remote_tasks):
+                if fail is not None:
+                    remote_failures.append(fail)
+
+    ok = len(errors) == 0 and len(remote_failures) == 0
+    return {
+        "ok": ok,
+        "catalog_path": str(catalog_path),
+        "coverage": counts,
+        "errors": errors,
+        "remote_failures": remote_failures,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate uni-slides catalog.json and optionally check upstream URLs.")
+    parser.add_argument("--catalog", type=Path, default=CATALOG_PATH)
+    parser.add_argument("--check-remote", action="store_true", help="Verify remote GitHub repos and raw .pptx URLs")
+    parser.add_argument("--workers", type=int, default=8, help="Concurrent workers for --check-remote")
+    args = parser.parse_args()
+
+    res = verify_catalog(args.catalog, check_remote=args.check_remote, workers=args.workers)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

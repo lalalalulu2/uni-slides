@@ -1,0 +1,356 @@
+"""End-to-end tests for uni-slides: 6/6 real PPTX + Marp + Beamer templates, catalog discovery & BYOT."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.util import Inches
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = REPO_ROOT / "skills" / "uni-slides" / "scripts"
+EXAMPLES_DIR = REPO_ROOT / "skills" / "uni-slides" / "examples"
+TEMPLATES_DIR = REPO_ROOT / "skills" / "uni-slides" / "templates" / "universities"
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+from build_deck import build_deck  # noqa: E402
+from common import get_cache_root, get_cache_unis_dir, list_universities, load_theme, resolve_university_dir  # noqa: E402
+from discover_template import ensure_school_templates, find_catalog_entry  # noqa: E402
+from pptx.enum.shapes import MSO_SHAPE_TYPE  # noqa: E402
+from validate_ir import validate_ir  # noqa: E402
+from verify_catalog import verify_catalog  # noqa: E402
+
+
+def _make_mock_university_pptx(path: Path, logo_png: Path) -> Path:
+    img = Image.new("RGBA", (128, 128), (11, 93, 59, 255))
+    draw = ImageDraw.Draw(img)
+    draw.ellipse([16, 16, 112, 112], outline=(218, 165, 32, 255), width=8)
+    img.save(logo_png, format="PNG")
+
+    prs = Presentation()
+    prs.slide_width = Inches(13.333)
+    prs.slide_height = Inches(7.5)
+
+    s1 = prs.slides.add_slide(prs.slide_layouts[0])
+    banner = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(0.45))
+    banner.fill.solid()
+    banner.fill.fore_color.rgb = RGBColor(0x0B, 0x5D, 0x3B)
+    banner.line.fill.background()
+
+    accent = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0.45), Inches(3.2), Inches(0.08))
+    accent.fill.solid()
+    accent.fill.fore_color.rgb = RGBColor(0xDA, 0xA5, 0x20)
+    accent.line.fill.background()
+
+    s1.shapes.add_picture(str(logo_png), Inches(12.2), Inches(0.55), width=Inches(0.75), height=Inches(0.75))
+    s1.shapes.title.text = "Official Sample Cover"
+
+    s2 = prs.slides.add_slide(prs.slide_layouts[1])
+    s2.shapes.title.text = "Official Sample Content"
+
+    prs.save(str(path))
+    return path
+
+
+def test_registry_and_catalog_aliases() -> None:
+    unis = list_universities()
+    ids = {u["id"] for u in unis}
+    assert {"generic-academic", "thu", "pku", "sjtu", "zju", "fdu", "ustc"}.issubset(ids)
+
+    assert resolve_university_dir("清华大学").name == "thu"
+    assert resolve_university_dir("上交").name == "sjtu"
+    assert resolve_university_dir("ZJU").name == "zju"
+    assert resolve_university_dir("复旦").name == "fdu"
+    assert resolve_university_dir("北大").name == "pku"
+    assert resolve_university_dir("中科大").name == "ustc"
+
+    # Catalog lookup covers 24 universities including non-preinstalled schools
+    for query, exp_id in [("武汉大学", "whu"), ("南大", "nju"), ("北航", "buaa"), ("国科大", "ucas"), ("西安交大", "xjtu"), ("哈工大", "hit"), ("华科", "hust")]:
+        hit = find_catalog_entry(query)
+        assert hit is not None and hit["id"] == exp_id
+
+    thu_theme = load_theme(school="清华")
+    assert thu_theme["colors"]["primary"] == "#660874"
+    assert thu_theme["pptx"]["template_kind"] == "master_layouts"
+
+
+def test_examples_validate_cleanly() -> None:
+    for name in ("thesis_defense.ir.json", "course_report.ir.json"):
+        errors, warnings = validate_ir(EXAMPLES_DIR / name)
+        assert errors == [], f"Unexpected errors in {name}: {errors}"
+        assert warnings == [], f"Unexpected warnings in {name}: {warnings}"
+
+
+def test_all_six_core_schools_use_real_pptx_marp_and_beamer(tmp_path: Path) -> None:
+    expected = {
+        "thu": ("THUslides", "master_layouts", "thu_tuna", "Tsinghua.sty"),
+        "pku": ("PKUSimple", "clone_slides", "pku_infaaa", "PekingU.sty"),
+        "zju": ("zju", "clone_slides", "zju_qychen", "zju_beamer.sty"),
+        "fdu": ("FDUBlue", "clone_slides", "fdu_chenyadong", "fudan_beamer.sty"),
+        "sjtu": ("SJTU", "master_layouts", "sjtu_sjtug", "beamerthemesjtubeamer.sty"),
+        "ustc": ("USTC", "clone_slides", "ustc_ustctug", "ustcbeamer.sty"),
+    }
+    for school_id, (exp_marp, exp_pptx_mode, exp_tex_mode, exp_sty) in expected.items():
+        out_dir = tmp_path / f"{school_id}_out"
+        report = build_deck(
+            ir_path=EXAMPLES_DIR / "thesis_defense.ir.json",
+            out_dir=out_dir,
+            formats=["html", "pptx", "latex"],
+            school=school_id,
+            auto_fetch=False,
+        )
+        assert report["ok"] is True, f"{school_id} failed: {report}"
+
+        # HTML: real Marp theme, offline self-contained
+        html_res = report["outputs"]["html"]
+        assert html_res["engine"] == "marp-cli"
+        assert html_res["marp_theme"] == exp_marp
+        assert Path(html_res["markdown_path"]).exists()
+        html_text = Path(html_res["output_path"]).read_text(encoding="utf-8")
+        assert not re.search(r"@import\s+url\([\"']?https?://", html_text)
+
+        # PPTX: ALL 6 schools reuse real upstream .pptx templates (master_layouts or clone_slides!)
+        pptx_res = report["outputs"]["pptx"]
+        assert pptx_res["mode"] == exp_pptx_mode, f"{school_id}: expected {exp_pptx_mode}, got {pptx_res['mode']}"
+        assert pptx_res["source_template"] is not None
+        assert pptx_res["audit"]["ok"] is True
+        assert pptx_res["audit"]["slide_count"] == 12
+        assert pptx_res["audit"]["placeholder_leftovers"] == []
+        assert pptx_res["audit"]["slides_with_notes"] == 12
+
+        # LaTeX: real upstream .sty bundled in Overleaf zip
+        tex_res = report["outputs"]["latex"]
+        assert tex_res["mode"] == exp_tex_mode
+        assert tex_res["lint"]["ok"] is True
+        with zipfile.ZipFile(tex_res["overleaf_bundle"]) as zf:
+            assert exp_sty in zf.namelist(), f"{exp_sty} missing from {school_id} Overleaf zip"
+
+
+def test_discover_template_local_cache_hit() -> None:
+    res = ensure_school_templates("北京大学", ["html", "pptx", "latex"], auto_fetch=False)
+    assert res["school_id"] == "pku"
+    assert res["formats"]["html"]["ready"] is True
+    assert res["formats"]["pptx"]["ready"] is True
+    assert res["formats"]["latex"]["ready"] is True
+
+
+def test_byot_pptx_auto_detects_master_and_clone_modes(tmp_path: Path) -> None:
+    # 1. Master-layout BYOT .pptx
+    mock_tpl = _make_mock_university_pptx(tmp_path / "mock_uni.pptx", tmp_path / "mock_logo.png")
+    report_m = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=tmp_path / "byot_master_out",
+        formats=["pptx", "html", "latex"],
+        pptx_template=mock_tpl,
+        school_name="翡翠理工大学",
+        auto_fetch=False,
+    )
+    assert report_m["ok"] is True
+    assert report_m["school"]["primary_color"] == "#0B5D3B"
+    assert report_m["byot_extraction"]["template_kind"] == "master_layouts"
+    assert report_m["outputs"]["pptx"]["mode"] == "master_layouts"
+    assert report_m["outputs"]["pptx"]["audit"]["ok"] is True
+
+    # 2. Slide-prototype BYOT .pptx (pass real ZJU .pptx from user cache via generic --template)
+    zju_tpl = get_cache_unis_dir() / "zju" / "upstream" / "pptx" / "template.pptx"
+    report_c = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=tmp_path / "byot_clone_out",
+        formats=["pptx"],
+        pptx_template=zju_tpl,
+        school_name="自定义克隆模板校",
+        auto_fetch=False,
+    )
+    assert report_c["ok"] is True
+    assert report_c["byot_extraction"]["template_kind"] == "clone_slides"
+    assert report_c["outputs"]["pptx"]["mode"] == "clone_slides"
+    assert report_c["outputs"]["pptx"]["audit"]["ok"] is True
+
+
+def test_byot_beamer_sty_adaptation(tmp_path: Path) -> None:
+    sty_file = tmp_path / "beamerthememocktech.sty"
+    sty_file.write_text(
+        "\\ProvidesPackage{beamerthememocktech}\n"
+        "\\definecolor{uniPrimary}{HTML}{124E78}\n"
+        "\\definecolor{uniAccent}{HTML}{D97706}\n"
+        "\\usetheme{Madrid}\n",
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "byot_beamer_out"
+    report = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=out_dir,
+        formats=["latex", "html", "pptx"],
+        beamer_template=sty_file,
+        school_name="星海科技大学",
+        auto_fetch=False,
+    )
+    assert report["ok"] is True
+    assert report["school"]["primary_color"] == "#124E78"
+    assert report["outputs"]["latex"]["mode"] == "byot_sty"
+    assert report["outputs"]["latex"]["lint"]["ok"] is True
+    main_tex = Path(report["outputs"]["latex"]["main_tex"]).read_text(encoding="utf-8")
+    assert "\\usetheme{mocktech}" in main_tex
+
+
+def test_verify_catalog_offline_and_slim_skill_dir() -> None:
+    res = verify_catalog(check_remote=False)
+    assert res["ok"] is True, f"Catalog validation failed: {res['errors']}"
+    assert res["coverage"]["total"] >= 116
+    assert res["coverage"]["tier_985"] == 39
+    assert res["coverage"]["tier_211"] == 76
+    assert res["coverage"]["pptx"] >= 30
+    assert res["coverage"]["marp"] >= 10
+    assert res["coverage"]["beamer"] >= 52
+
+    # Ensure Skill directory itself remains lightweight with zero bundled upstream binaries
+    upstream_dirs = list(TEMPLATES_DIR.glob("*/upstream"))
+    assert upstream_dirs == [], f"Binary upstream templates leaked into Skill dir: {upstream_dirs}"
+
+
+def test_intranet_school_prompts_user_and_save_school_persists(monkeypatch, tmp_path: Path) -> None:
+    """Verify intranet-only 985/211 school immediately prompts user for .pptx,
+    and --save-school caches their uploaded .pptx permanently under ~/.cache/uni-slides/."""
+    custom_cache = tmp_path / "user_cache"
+    monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(custom_cache))
+
+    # 1. CUFE (中央财经大学) has pptx_availability='intranet_only' -> immediate user prompt
+    disc = ensure_school_templates("中央财经大学", ["pptx"], auto_fetch=True, search_github=True)
+    assert disc["school_id"] == "cufe"
+    assert disc["requires_user_template"] is True
+    assert disc["formats"]["pptx"]["ready"] is False
+    assert disc["formats"]["pptx"]["source"] == "intranet_only"
+    assert "请直接发送" in disc["formats"]["pptx"]["user_prompt"]
+
+    # 2. User sends their school's official .pptx once with save_school=True
+    mock_cufe = _make_mock_university_pptx(tmp_path / "cufe_official.pptx", tmp_path / "cufe_logo.png")
+    report = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=tmp_path / "cufe_out",
+        formats=["pptx"],
+        school="中央财经大学",
+        pptx_template=mock_cufe,
+        auto_fetch=False,
+        save_school=True,
+    )
+    assert report["ok"] is True
+    assert report["saved_school_cache"]["saved"] is True
+    assert report["saved_school_cache"]["school_id"] == "cufe"
+    assert (custom_cache / "universities" / "cufe" / "upstream" / "pptx" / "template.pptx").exists()
+
+    # 3. Next time user only says "央财" -> instant local cache hit, no upload needed!
+    disc2 = ensure_school_templates("央财", ["pptx"], auto_fetch=False)
+    assert disc2["school_id"] == "cufe"
+    assert disc2["formats"]["pptx"]["ready"] is True
+    assert disc2["formats"]["pptx"]["source"] == "local_cache"
+
+
+def test_cache_dir_env_isolation(monkeypatch, tmp_path: Path) -> None:
+    custom_cache = tmp_path / "isolated_cache"
+    monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(custom_cache))
+    assert get_cache_root() == custom_cache
+    assert get_cache_unis_dir() == custom_cache / "universities"
+
+    # Bundled core schools still resolve even with an empty cache dir
+    ids = {u["id"] for u in list_universities()}
+    assert {"generic-academic", "thu", "pku", "zju", "fdu", "sjtu", "ustc"}.issubset(ids)
+
+
+def test_cloned_content_slides_have_zero_logo_or_decor_overlaps(tmp_path: Path) -> None:
+    def _box(sh) -> tuple[float, float, float, float]:
+        l, t, w, h = sh.left / 914400, sh.top / 914400, sh.width / 914400, sh.height / 914400
+        return (l, t, l + w, t + h)
+
+    def _inter(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+        return max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+
+    for school_id in ("pku", "fdu"):
+        report = build_deck(
+            ir_path=EXAMPLES_DIR / "thesis_defense.ir.json",
+            out_dir=tmp_path / f"{school_id}_geo",
+            formats=["pptx"],
+            school=school_id,
+            auto_fetch=False,
+        )
+        prs = Presentation(report["outputs"]["pptx"]["output_path"])
+        sw, sh = prs.slide_width / 914400, prs.slide_height / 914400
+        for idx in range(4, 12):  # Content slides S4..S11
+            sl = prs.slides[idx - 1]
+            texts, pics = [], []
+            for shape in sl.shapes:
+                b = _box(shape)
+                w, h = b[2] - b[0], b[3] - b[1]
+                if shape.has_text_frame and shape.text_frame.text.strip():
+                    assert b[0] >= -0.1 and b[1] >= -0.1 and b[2] <= sw + 0.15 and b[3] <= sh + 0.15
+                    texts.append((shape.name, b))
+                elif shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                    if (w * h) / (sw * sh) < 0.55 and w > 0.25 and h > 0.25:
+                        pics.append((shape.name, b))
+            for tn, tb in texts:
+                for pn, pb in pics:
+                    assert _inter(tb, pb) <= 0.05, f"{school_id} S{idx}: {tn} overlaps {pn}"
+
+
+def test_standalone_copied_skill_runs_from_unrelated_workspace(tmp_path: Path) -> None:
+    """Copy ONLY skills/uni-slides (no repo, no pyproject.toml, no .venv, no node_modules)
+    and invoke it via `uv run` from an unrelated directory containing a conflicting pyproject.toml."""
+    copied_skill = tmp_path / "installed_skill" / "uni-slides"
+    shutil.copytree(
+        REPO_ROOT / "skills" / "uni-slides",
+        copied_skill,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+
+    unrelated_ws = tmp_path / "student_thesis"
+    unrelated_ws.mkdir()
+    (unrelated_ws / "pyproject.toml").write_text(
+        '[project]\nname = "unrelated-thesis"\nversion = "0.0.1"\nrequires-python = ">=3.10"\ndependencies = []\n',
+        encoding="utf-8",
+    )
+
+    # 1. validate_ir via PEP 723 from unrelated workspace
+    ir_file = copied_skill / "examples" / "course_report.ir.json"
+    p_val = subprocess.run(
+        ["uv", "run", str(copied_skill / "scripts" / "validate_ir.py"), str(ir_file)],
+        cwd=unrelated_ws,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert p_val.returncode == 0, f"validate_ir failed:\n{p_val.stdout}\n{p_val.stderr}"
+
+    # 2. Full pptx + html + latex build via PEP 723 from unrelated workspace
+    out_dir = unrelated_ws / "deck_out"
+    p_bld = subprocess.run(
+        [
+            "uv",
+            "run",
+            str(copied_skill / "scripts" / "build_deck.py"),
+            "--ir",
+            str(ir_file),
+            "--school",
+            "北京大学",
+            "--formats",
+            "pptx,html,latex",
+            "--out",
+            str(out_dir),
+            "--no-auto-fetch",
+        ],
+        cwd=unrelated_ws,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert p_bld.returncode == 0, f"build_deck failed:\n{p_bld.stdout}\n{p_bld.stderr}"
+    assert (out_dir / "pku_course_report.pptx").exists()
+    assert (out_dir / "pku_course_report.html").exists()
+    assert (out_dir / "pku_course_report_latex" / "overleaf_bundle.zip").exists()
+    assert list(copied_skill.glob("templates/universities/*/upstream")) == []

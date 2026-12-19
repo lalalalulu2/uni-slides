@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "default": "generic-academic",
+  "universities": [
+    {
+      "id": "generic-academic",
+      "name_zh": "通用学术风格",
+      "name_en": "Generic Academic",
+      "short_name": "ACAD",
+      "aliases": [
+        "generic",
+        "academic",
+        "通用",
+        "学术",
+        "默认",
+        "default"
+      ],
+      "path": "universities/generic-academic"
+    },
+    {
+      "id": "thu",
+      "name_zh": "清华大学",
+      "name_en": "Tsinghua University",
+      "short_name": "THU",
+      "aliases": [
+        "清华",
+        "清华大学",
+        "Tsinghua",
+        "THU",
+        "tsinghua"
+      ],
+      "path": "universities/thu"
+    },
+    {
+      "id": "pku",
+      "name_zh": "北京大学",
+      "name_en": "Peking University",
+      "short_name": "PKU",
+      "aliases": [
+        "北大",
+        "北京大学",
+        "Peking",
+        "PKU",
+        "peking"
+      ],
+      "path": "universities/pku"
+    },
+    {
+      "id": "sjtu",
+      "name_zh": "上海交通大学",
+      "name_en": "Shanghai Jiao Tong University",
+      "short_name": "SJTU",
+      "aliases": [
+        "上交",
+        "交大",
+        "上海交大",
+        "上海交通大学",
+        "SJTU",
+        "sjtu"
+      ],
+      "path": "universities/sjtu"
+    },
+    {
+      "id": "zju",
+      "name_zh": "浙江大学",
+      "name_en": "Zhejiang University",
+      "short_name": "ZJU",
+      "aliases": [
+        "浙大",
+        "浙江大学",
+        "Zhejiang",
+        "ZJU",
+        "zju"
+      ],
+      "path": "universities/zju"
+    },
+    {
+      "id": "fdu",
+      "name_zh": "复旦大学",
+      "name_en": "Fudan University",
+      "short_name": "FDU",
+      "aliases": [
+        "复旦",
+        "复旦大学",
+        "Fudan",
+        "FDU",
+        "fdu"
+      ],
+      "path": "universities/fdu"
+    },
+    {
+      "id": "ustc",
+      "name_zh": "中国科学技术大学",
+      "name_en": "University of Science and Technology of China",
+      "short_name": "USTC",
+      "aliases": [
+        "中科大",
+        "科大",
+        "中国科大",
+        "中国科学技术大学",
+        "USTC",
+        "ustc"
+      ],
+      "path": "universities/ustc"
+    }
+  ]
+}

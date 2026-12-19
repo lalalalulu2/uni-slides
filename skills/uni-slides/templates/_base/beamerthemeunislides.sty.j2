@@ -1,0 +1,121 @@
+% Auto-generated Uni-Slides Beamer Theme for << theme.name_zh >> (<< theme.short_name >>)
+% Compatible with XeLaTeX (local TeX Live / Overleaf)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{beamerthemeunislides}[2026/12/18 Uni-Slides University Beamer Theme]
+
+\RequirePackage{tikz}
+\RequirePackage{xcolor}
+\RequirePackage{booktabs}
+\RequirePackage{graphicx}
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{hyperref}
+
+% --- University VI Color Tokens ---
+\definecolor{uniPrimary}{HTML}{<< colors.primary.lstrip('#') >>}
+\definecolor{uniPrimaryDark}{HTML}{<< colors.primary_dark.lstrip('#') >>}
+\definecolor{uniSecondary}{HTML}{<< colors.secondary.lstrip('#') >>}
+\definecolor{uniAccent}{HTML}{<< colors.accent.lstrip('#') >>}
+\definecolor{uniBg}{HTML}{<< colors.background.lstrip('#') >>}
+\definecolor{uniSurface}{HTML}{<< colors.surface.lstrip('#') >>}
+\definecolor{uniText}{HTML}{<< colors.text.lstrip('#') >>}
+\definecolor{uniMuted}{HTML}{<< colors.muted.lstrip('#') >>}
+\definecolor{uniBorder}{HTML}{<< colors.border.lstrip('#') >>}
+\definecolor{uniOnPrimary}{HTML}{<< colors.on_primary.lstrip('#') >>}
+
+% --- Beamer Palette & Element Colors ---
+\setbeamercolor{normal text}{fg=uniText,bg=uniBg}
+\setbeamercolor{structure}{fg=uniPrimary}
+\setbeamercolor{alerted text}{fg=uniAccent}
+\setbeamercolor{palette primary}{bg=uniPrimary,fg=uniOnPrimary}
+\setbeamercolor{palette secondary}{bg=uniPrimaryDark,fg=uniOnPrimary}
+\setbeamercolor{palette tertiary}{bg=uniSurface,fg=uniPrimaryDark}
+\setbeamercolor{frametitle}{bg=uniBg,fg=uniPrimaryDark}
+\setbeamercolor{framesubtitle}{fg=uniMuted}
+\setbeamercolor{title}{fg=uniPrimaryDark}
+\setbeamercolor{subtitle}{fg=uniMuted}
+\setbeamercolor{author}{fg=uniText}
+\setbeamercolor{institute}{fg=uniMuted}
+\setbeamercolor{date}{fg=uniMuted}
+\setbeamercolor{itemize item}{fg=uniPrimary}
+\setbeamercolor{itemize subitem}{fg=uniAccent}
+\setbeamercolor{enumerate item}{fg=uniPrimary}
+\setbeamercolor{block title}{bg=uniPrimary,fg=uniOnPrimary}
+\setbeamercolor{block body}{bg=uniSurface,fg=uniText}
+\setbeamercolor{block title alerted}{bg=uniAccent,fg=white}
+\setbeamercolor{block body alerted}{bg=uniSurface,fg=uniText}
+\setbeamercolor{footline left}{bg=uniPrimary,fg=uniOnPrimary}
+\setbeamercolor{footline mid}{bg=uniSurface,fg=uniMuted}
+\setbeamercolor{footline right}{bg=uniPrimaryDark,fg=uniOnPrimary}
+
+% --- Fonts & Spacing ---
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\footnotesize}
+\setbeamerfont{block title}{size=\small,series=\bfseries}
+\setbeamerfont{footline}{size=\tiny}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% --- Custom Top Rule / Header ---
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=1.15cm,dp=0.22cm,leftskip=0.6cm,rightskip=0.6cm]{frametitle}%
+    \begin{minipage}[b]{0.80\paperwidth}%
+      {\usebeamerfont{frametitle}\insertframetitle}%
+      \ifx\insertframesubtitle\@empty\else\\[1pt]{\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\insertframesubtitle}\fi%
+    \end{minipage}%
+    \hfill%
+    \begin{minipage}[b]{0.15\paperwidth}%
+      \raggedleft%
+<%- if has_logo_image %>
+      \includegraphics[height=0.62cm,keepaspectratio]{<< logo_filename >>}%
+<%- else %>
+      \tikz[baseline=-0.4ex]\node[circle,draw=uniPrimary,line width=0.8pt,fill=uniSurface,text=uniPrimary,font=\tiny\bfseries,inner sep=2pt]{<< monogram >>};%
+<%- endif %>
+    \end{minipage}%
+  \end{beamercolorbox}%
+  \nointerlineskip%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[uniPrimary] (0,0) rectangle (\paperwidth,0.055cm);
+    \fill[uniAccent] (0,0) rectangle (0.24\paperwidth,0.055cm);
+  \end{tikzpicture}%
+  \vspace{0.12cm}%
+}
+
+% --- Clean University Footline ---
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.28\paperwidth,ht=2.4ex,dp=1ex,leftskip=0.5cm]{footline left}%
+      \usebeamerfont{footline}\textbf{<< school_short_tex >>}\;\textbar\;\insertshortauthor%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.57\paperwidth,ht=2.4ex,dp=1ex,center]{footline mid}%
+      \usebeamerfont{footline}\insertshorttitle%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.15\paperwidth,ht=2.4ex,dp=1ex,right,rightskip=0.4cm]{footline right}%
+      \usebeamerfont{footline}\insertframenumber{} / \inserttotalframenumber%
+    \end{beamercolorbox}%
+  }%
+  \vskip0pt%
+}
+
+% --- Helper Macros for Rich Academic Blocks ---
+\newcommand{\unicallout}[2]{%
+  \vspace{0.25em}%
+  \begin{tikzpicture}
+    \node[fill=uniSurface,draw=uniBorder,line width=0.5pt,rounded corners=2pt,
+          text width=0.94\linewidth,inner sep=7pt,align=left] (box) {%
+      {\footnotesize\bfseries\color{uniPrimaryDark}#1}\\[2pt]%
+      {\footnotesize\color{uniText}#2}%
+    };
+    \fill[uniPrimary] (box.north west) rectangle ([xshift=3.2pt]box.south west);
+  \end{tikzpicture}%
+}
+
+\newcommand{\unibadge}[1]{%
+  \tikz[baseline=(char.base)]\node[fill=uniPrimary,text=uniOnPrimary,rounded corners=2pt,inner xsep=5pt,inner ysep=1.5pt,font=\scriptsize\bfseries] (char) {#1};%
+}

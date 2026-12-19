@@ -1,0 +1,72 @@
+{
+  "id": "sjtu",
+  "name_zh": "上海交通大学",
+  "name_en": "Shanghai Jiao Tong University",
+  "short_name": "SJTU",
+  "archetype": "sjtu-vi",
+  "aliases": ["上交", "交大", "上海交大", "上海交通大学", "SJTU"],
+  "motto": "饮水思源，爱国荣校",
+  "colors": {
+    "primary": "#A72038",
+    "primary_dark": "#7B1527",
+    "secondary": "#004098",
+    "accent": "#C89B3C",
+    "background": "#FFFFFF",
+    "surface": "#FAF6F6",
+    "text": "#1A1A1A",
+    "muted": "#595959",
+    "border": "#E5D8DA",
+    "on_primary": "#FFFFFF"
+  },
+  "typography": {
+    "heading_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "body_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "heading_en": "Helvetica Neue, Arial, sans-serif",
+    "body_en": "Helvetica Neue, Arial, sans-serif",
+    "mono": "Menlo, Consolas, monospace",
+    "pptx_heading_font": "Microsoft YaHei",
+    "pptx_body_font": "Microsoft YaHei"
+  },
+  "branding": {
+    "logo_path": "upstream/assets/logo.png",
+    "logo_white_path": "upstream/assets/logo_white.png",
+    "wordmark_path": "upstream/assets/wordmark.png",
+    "watermark_path": "upstream/assets/watermark.png",
+    "cover_decor_path": "upstream/assets/cover_gate.png",
+    "logo_monogram": "SJTU",
+    "footer_template": "{school_zh} · {venue}"
+  },
+  "pptx": {
+    "template_path": "upstream/pptx/template.pptx",
+    "template_kind": "master_layouts",
+    "aspect_ratio": "16:9",
+    "layout_map": {
+      "cover": 0,
+      "toc": 5,
+      "section": 7,
+      "content": 5,
+      "two_column": 6,
+      "title_only": 6,
+      "blank": 8,
+      "closing": 10
+    }
+  },
+  "marp": {
+    "mode": "sjtu_marp",
+    "upstream_dir": "upstream/marp",
+    "css_file": "themes/SJTU.css",
+    "theme_name": "SJTU"
+  },
+  "latex": {
+    "upstream_mode": "sjtu_sjtug",
+    "upstream_dir": "upstream/beamer",
+    "theme_sty": "upstream/beamer/beamerthemesjtubeamer.sty",
+    "use_ctex": true,
+    "community_repo_hint": "https://github.com/sjtug/SJTUBeamer"
+  },
+  "official_resources": {
+    "vi_portal_url": "https://vi.sjtu.edu.cn/",
+    "upstream_beamer": "https://github.com/sjtug/SJTUBeamer (Apache-2.0)",
+    "vi_portal_note": "基于 SJTUG 官方风格 SJTUBeamer（交大红 #A72038 + 东大门剪影 + 交大 VI 规范）构建；官方 PPTX 可从 vi.sjtu.edu.cn 下载。"
+  }
+}

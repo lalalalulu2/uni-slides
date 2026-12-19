@@ -1,0 +1,782 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "python-pptx>=1.0.2",
+#   "jsonschema>=4.23.0",
+#   "Pillow>=10.4.0",
+#   "matplotlib>=3.9.0",
+#   "Jinja2>=3.1.4",
+#   "lxml>=5.2.0",
+# ]
+# ///
+"""Automatic university template discovery & on-demand fetcher for uni-slides.
+
+Enables the zero-friction workflow:
+  User gives ONLY `<university name>` + `<format: html | pptx | latex>` ->
+  1. Checks local `~/.cache/uni-slides/universities/<id>/` cache.
+  2. Checks curated `templates/catalog.json` (24 major universities + 39-school Beamer collection).
+  3. Searches GitHub on-the-fly for verified real `.pptx`, Marp `.css`, or Beamer `.sty` templates.
+  4. Downloads, inspects (auto-detecting master_layouts vs clone_slides / Marp @theme / Beamer .sty),
+     writes `theme.json`, registers into `~/.cache/uni-slides/registry.json`, and returns exact provenance.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from common import (
+    TEMPLATES_DIR,
+    derive_palette_from_primary,
+    get_cache_registry_path,
+    get_cache_unis_dir,
+    load_registry,
+    resolve_university_dir,
+    safe_slug,
+)
+from inspect_beamer_template import inspect_beamer_template
+from inspect_pptx_template import inspect_pptx_template
+
+CATALOG_PATH = TEMPLATES_DIR / "catalog.json"
+GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+
+
+def _load_catalog() -> list[dict[str, Any]]:
+    if not CATALOG_PATH.exists():
+        return []
+    return json.loads(CATALOG_PATH.read_text(encoding="utf-8")).get("universities", [])
+
+
+def find_catalog_entry(query: str) -> dict[str, Any] | None:
+    q = query.strip().lower()
+    for entry in _load_catalog():
+        candidates = [
+            entry.get("id", ""),
+            entry.get("name_zh", ""),
+            entry.get("name_en", ""),
+            entry.get("short_name", ""),
+            *entry.get("aliases", []),
+        ]
+        if any(q == str(c).strip().lower() for c in candidates if c):
+            return entry
+    # Substring fallback for longer inputs like "北京航空航天大学计算机学院"
+    for entry in _load_catalog():
+        zh = entry.get("name_zh", "")
+        if zh and zh in query:
+            return entry
+    return None
+
+
+def _curl_download(url: str, dest: Path, timeout: int = 30) -> bool:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        proc = subprocess.run(
+            ["curl", "-fsSL", "--max-time", str(timeout), "--retry", "2", "--retry-delay", "1", "--retry-all-errors", url, "-o", str(dest)],
+            capture_output=True,
+            text=True,
+            timeout=timeout + 10,
+        )
+    except subprocess.TimeoutExpired:
+        return False
+    return proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256
+
+
+def _git_checkout_single_file(repo: str, branch: str, rel_path: str, dest: Path, timeout: int = 90) -> bool:
+    """Fetch a single file from official github.com via blobless partial clone (no full repo download)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="unislides_raw_") as td:
+        clone_cmd = ["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout"]
+        if branch:
+            clone_cmd += ["--branch", branch]
+        clone_cmd += [f"https://github.com/{repo}.git", td]
+        p = subprocess.run(clone_cmd, capture_output=True, text=True, timeout=30, env=GIT_ENV)
+        if p.returncode != 0 and branch:
+            # Retry default HEAD branch if specified branch didn't match
+            shutil.rmtree(td, ignore_errors=True)
+            Path(td).mkdir(parents=True, exist_ok=True)
+            p = subprocess.run(
+                ["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout", f"https://github.com/{repo}.git", td],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env=GIT_ENV,
+            )
+        if p.returncode != 0:
+            return False
+        co = subprocess.run(
+            ["git", "-C", td, "checkout", "HEAD", "--", rel_path],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=GIT_ENV,
+        )
+        src = Path(td) / rel_path
+        if co.returncode == 0 and src.exists() and src.stat().st_size > 256:
+            shutil.copy2(src, dest)
+            return True
+    return False
+
+
+def _download_raw_github(repo: str, branch: str, rel_path: str, dest: Path) -> bool:
+    enc = "/".join(urllib.parse.quote(seg) for seg in rel_path.split("/"))
+    for br in dict.fromkeys([branch, "main", "master"]):
+        if not br:
+            continue
+        url = f"https://raw.githubusercontent.com/{repo}/{br}/{enc}"
+        if _curl_download(url, dest, timeout=20):
+            return True
+    return _git_checkout_single_file(repo, branch, rel_path, dest)
+
+
+def _clone_shallow(repo: str, dest: Path, timeout: int = 45) -> bool:
+    proc = subprocess.run(
+        ["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(dest)],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env=GIT_ENV,
+    )
+    return proc.returncode == 0 and dest.exists()
+
+
+def _list_repo_files_blobless(repo: str, timeout: int = 18) -> list[str]:
+    with tempfile.TemporaryDirectory(prefix="unislides_ls_") as td:
+        dest = Path(td) / "repo"
+        p = subprocess.run(
+            ["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout", f"https://github.com/{repo}.git", str(dest)],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=GIT_ENV,
+        )
+        if p.returncode != 0:
+            return []
+        ls = subprocess.run(
+            ["git", "-C", str(dest), "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=GIT_ENV,
+        )
+        return ls.stdout.splitlines() if ls.returncode == 0 else []
+
+
+def _search_github_repos(query: str, per_page: int = 5) -> list[dict[str, Any]]:
+    url = f"https://api.github.com/search/repositories?per_page={per_page}&sort=stars&q={urllib.parse.quote(query)}"
+    proc = subprocess.run(
+        ["curl", "-fsSL", "--retry", "2", "--retry-delay", "1", "-H", "User-Agent: uni-slides", url],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    if proc.returncode != 0:
+        return []
+    try:
+        return json.loads(proc.stdout).get("items", [])
+    except Exception:
+        return []
+
+
+def _extract_marp_theme_name(css_path: Path) -> str | None:
+    text = css_path.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r"/\*\s*@theme\s+([A-Za-z0-9_\-]+)\s*\*/", text)
+    return m.group(1) if m else None
+
+
+def _register_university(entry: dict[str, Any]) -> None:
+    """Register dynamically fetched school inside user cache registry (~/.cache/uni-slides/registry.json),
+    keeping the Skill directory itself 100% read-only."""
+    cache_reg_path = get_cache_registry_path()
+    cache_reg_path.parent.mkdir(parents=True, exist_ok=True)
+    if cache_reg_path.exists():
+        reg = json.loads(cache_reg_path.read_text(encoding="utf-8"))
+    else:
+        reg = {"schema_version": "1.0", "universities": []}
+    unis = reg.get("universities", [])
+    existing_ids = {u["id"] for u in unis}
+    if entry["id"] in existing_ids:
+        return
+    unis.append({
+        "id": entry["id"],
+        "name_zh": entry["name_zh"],
+        "name_en": entry.get("name_en", entry["name_zh"]),
+        "short_name": entry.get("short_name", entry["id"].upper()[:6]),
+        "aliases": list(dict.fromkeys([entry["id"], entry["name_zh"], *entry.get("aliases", [])])),
+        "path": f"universities/{entry['id']}",
+    })
+    reg["universities"] = unis
+    cache_reg_path.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _load_or_init_theme(uni_dir: Path, meta: dict[str, Any]) -> dict[str, Any]:
+    theme_path = uni_dir / "theme.json"
+    if theme_path.exists():
+        return json.loads(theme_path.read_text(encoding="utf-8"))
+    primary = meta.get("primary_color") or "#1B365D"
+    palette = derive_palette_from_primary(primary)
+    sid = meta["id"]
+    zh = meta["name_zh"]
+    en = meta.get("name_en", zh)
+    short = meta.get("short_name", sid.upper()[:6])
+    return {
+        "id": sid,
+        "name_zh": zh,
+        "name_en": en,
+        "short_name": short,
+        "archetype": "academic-clean",
+        "aliases": list(dict.fromkeys([sid, zh, en, short, *meta.get("aliases", [])])),
+        "motto": "",
+        "colors": palette,
+        "typography": {
+            "heading_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+            "body_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+            "heading_en": "Helvetica Neue, Arial, sans-serif",
+            "body_en": "Helvetica Neue, Arial, sans-serif",
+            "mono": "Menlo, Consolas, monospace",
+            "pptx_heading_font": "Microsoft YaHei",
+            "pptx_body_font": "Microsoft YaHei",
+        },
+        "branding": {
+            "logo_path": None,
+            "logo_monogram": short,
+            "footer_template": "{school_zh} · {venue}",
+        },
+        "pptx": {
+            "template_path": None,
+            "template_kind": "master_layouts",
+            "aspect_ratio": "16:9",
+            "layout_map": {},
+        },
+        "marp": {
+            "mode": "generic",
+            "upstream_dir": None,
+            "css_file": None,
+            "theme_name": "default",
+        },
+        "latex": {
+            "upstream_mode": "generic",
+            "upstream_dir": None,
+            "theme_sty": None,
+            "use_ctex": True,
+            "community_repo_hint": "",
+        },
+        "official_resources": {
+            "vi_portal_note": f"Auto-installed from real upstream open-source template for {zh}.",
+        },
+    }
+
+
+def _install_pptx_into_uni(pptx_src: Path, uni_dir: Path, theme: dict[str, Any], source_repo: str) -> dict[str, Any]:
+    dst = uni_dir / "upstream" / "pptx" / "template.pptx"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if pptx_src.resolve() != dst.resolve():
+        shutil.copy2(pptx_src, dst)
+    inspected = inspect_pptx_template(dst, out_dir=None, school_id=theme["id"], name_zh=theme["name_zh"])
+    rep = inspected["report"]
+    theme["pptx"] = {
+        "template_path": "upstream/pptx/template.pptx",
+        "template_kind": rep["template_kind"],
+        "aspect_ratio": rep["aspect_ratio"],
+        "layout_map": rep["layout_map"],
+        "prototype_slides": rep.get("prototype_slides", {}),
+    }
+    if rep.get("dominant_shape_colors") and theme.get("colors", {}).get("primary") == "#1B365D":
+        theme["colors"] = inspected["theme"]["colors"]
+    theme.setdefault("official_resources", {})["upstream_pptx"] = f"https://github.com/{source_repo}"
+    return rep
+
+
+def _install_marp_repo_into_uni(repo: str, css_hint: str | None, uni_dir: Path, theme: dict[str, Any]) -> dict[str, Any] | None:
+    marp_dst = uni_dir / "upstream" / "marp"
+    with tempfile.TemporaryDirectory(prefix="unislides_marp_fetch_") as td:
+        cloned = Path(td) / "repo"
+        if not _clone_shallow(repo, cloned):
+            return None
+        # Find CSS file with /* @theme ... */
+        css_cand: Path | None = None
+        if css_hint and (cloned / css_hint).exists():
+            css_cand = cloned / css_hint
+        else:
+            for p in sorted(cloned.rglob("*.css")):
+                if _extract_marp_theme_name(p):
+                    css_cand = p
+                    break
+        if not css_cand:
+            return None
+        theme_name = _extract_marp_theme_name(css_cand) or css_cand.stem
+        if marp_dst.exists():
+            shutil.rmtree(marp_dst)
+        shutil.copytree(cloned, marp_dst, ignore=shutil.ignore_patterns(".git", "*.pdf", "*.pptx", "*.mp4"))
+        rel_css = str(css_cand.relative_to(cloned))
+        theme["marp"] = {
+            "mode": "custom_marp",
+            "upstream_dir": "upstream/marp",
+            "css_file": rel_css,
+            "theme_name": theme_name,
+        }
+        theme.setdefault("official_resources", {})["upstream_marp"] = f"https://github.com/{repo} ({rel_css})"
+        return {"repo": repo, "css_file": rel_css, "theme_name": theme_name}
+
+
+def _install_beamer_repo_into_uni(repo: str, sty_hint: str | None, uni_dir: Path, theme: dict[str, Any]) -> dict[str, Any] | None:
+    beamer_dst = uni_dir / "upstream" / "beamer"
+    with tempfile.TemporaryDirectory(prefix="unislides_beamer_fetch_") as td:
+        cloned = Path(td) / "repo"
+        if not _clone_shallow(repo, cloned):
+            return None
+        sty_cand: Path | None = None
+        if sty_hint and (cloned / sty_hint).exists():
+            sty_cand = cloned / sty_hint
+        else:
+            stys = sorted(cloned.rglob("*.sty"))
+            # Prefer beamertheme*.sty, then root-level *.sty
+            for p in stys:
+                if p.name.lower().startswith("beamertheme"):
+                    sty_cand = p
+                    break
+            if not sty_cand and stys:
+                sty_cand = stys[0]
+        if not sty_cand:
+            return None
+        if beamer_dst.exists():
+            shutil.rmtree(beamer_dst)
+        # Copy the directory containing the .sty (or whole repo root if sty is in a subfolder like themes/)
+        shutil.copytree(cloned, beamer_dst, ignore=shutil.ignore_patterns(".git", "*.pdf"))
+        # Re-copy any vector logo PDFs (exclude main.pdf / slides.pdf)
+        for pdf in cloned.rglob("*.pdf"):
+            if pdf.name.lower() not in ("main.pdf", "slides.pdf", "demo.pdf", "example.pdf"):
+                target_pdf = beamer_dst / pdf.relative_to(cloned)
+                target_pdf.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(pdf, target_pdf)
+
+        rel_sty = str(sty_cand.relative_to(cloned))
+        # Inspect colors from real .sty
+        try:
+            b_insp = inspect_beamer_template(beamer_dst / rel_sty)
+            if b_insp["report"].get("detected_colors") and theme.get("colors", {}).get("primary") == "#1B365D":
+                theme["colors"] = b_insp["theme"]["colors"]
+        except Exception:
+            pass
+
+        theme["latex"] = {
+            "upstream_mode": "auto_beamer",
+            "upstream_dir": "upstream/beamer",
+            "theme_sty": f"upstream/beamer/{rel_sty}",
+            "use_ctex": True,
+            "community_repo_hint": f"https://github.com/{repo}",
+        }
+        theme.setdefault("official_resources", {})["upstream_beamer"] = f"https://github.com/{repo} ({rel_sty})"
+        return {"repo": repo, "main_sty": rel_sty}
+
+
+def _install_from_beamer_collection(code: str, uni_dir: Path, theme: dict[str, Any]) -> dict[str, Any] | None:
+    """Fetch a school's real color/logo Beamer pack from Anthony827624/University_Beamer_Collection."""
+    repo = "Anthony827624/University_Beamer_Collection"
+    beamer_dst = uni_dir / "upstream" / "beamer"
+    with tempfile.TemporaryDirectory(prefix="unislides_ubc_") as td:
+        cloned = Path(td) / "repo"
+        if not _clone_shallow(repo, cloned):
+            return None
+        res_dir = cloned / "resource" / code
+        if not res_dir.is_dir():
+            return None
+        if beamer_dst.exists():
+            shutil.rmtree(beamer_dst)
+        shutil.copytree(res_dir, beamer_dst)
+        # Check for colors.sty and any school logo image
+        sty_file = beamer_dst / "colors.sty"
+        for img in sorted(beamer_dst.glob("*")):
+            if img.suffix.lower() in (".png", ".jpg", ".jpeg") and not theme["branding"].get("logo_path"):
+                logo_dst = uni_dir / "upstream" / "assets" / f"logo{img.suffix.lower()}"
+                logo_dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(img, logo_dst)
+                theme["branding"]["logo_path"] = f"upstream/assets/{logo_dst.name}"
+                break
+        if sty_file.exists():
+            try:
+                b_insp = inspect_beamer_template(sty_file)
+                if b_insp["report"].get("detected_colors"):
+                    theme["colors"] = b_insp["theme"]["colors"]
+            except Exception:
+                pass
+        theme.setdefault("official_resources", {})["upstream_beamer_collection"] = f"https://github.com/{repo}/tree/main/resource/{code}"
+        return {"repo": repo, "collection_code": code}
+
+
+def _has_local_format(search_dirs: list[Path], theme: dict[str, Any], fmt: str) -> bool:
+    for d in search_dirs:
+        if not d.exists():
+            continue
+        if fmt == "pptx":
+            rel = (theme.get("pptx") or {}).get("template_path")
+            if rel and (d / rel).exists():
+                return True
+        elif fmt == "html":
+            marp = theme.get("marp") or {}
+            if marp.get("mode") and marp.get("mode") != "generic":
+                ud = marp.get("upstream_dir")
+                if ud and (d / ud).is_dir():
+                    return True
+        elif fmt == "latex":
+            ltx = theme.get("latex") or {}
+            if ltx.get("upstream_mode") and ltx.get("upstream_mode") != "generic":
+                ud = ltx.get("upstream_dir")
+                if ud and (d / ud).is_dir():
+                    return True
+    return False
+
+
+def _discover_github_for_format(school_query: str, fmt: str, uni_dir: Path, theme: dict[str, Any], auto_fetch: bool) -> dict[str, Any]:
+    """Search GitHub dynamically for a real `.pptx`, Marp `.css`, or Beamer `.sty` template."""
+    q_map = {
+        "pptx": f"{school_query} PPT template",
+        "html": f"{school_query} marp theme",
+        "latex": f"{school_query} beamer theme",
+    }
+    repos = _search_github_repos(q_map[fmt], per_page=5)
+    candidates: list[dict[str, Any]] = []
+
+    for r in repos:
+        full_name = r["full_name"]
+        branch = r.get("default_branch", "main")
+        files = _list_repo_files_blobless(full_name)
+        if fmt == "pptx":
+            hits = [f for f in files if f.lower().endswith(".pptx") and not Path(f).name.startswith("~$")]
+            if hits:
+                candidates.append({"repo": full_name, "branch": branch, "stars": r.get("stargazers_count", 0), "file": hits[0]})
+        elif fmt == "html":
+            hits = [f for f in files if f.lower().endswith(".css") and any(k in f.lower() for k in ("theme", "marp", theme["id"]))]
+            if hits:
+                candidates.append({"repo": full_name, "branch": branch, "stars": r.get("stargazers_count", 0), "file": hits[0]})
+        elif fmt == "latex":
+            hits = [f for f in files if f.lower().endswith(".sty")]
+            if hits:
+                candidates.append({"repo": full_name, "branch": branch, "stars": r.get("stargazers_count", 0), "file": hits[0]})
+
+    if not candidates:
+        return {"ready": False, "source": "not_found", "candidates": []}
+
+    top = candidates[0]
+    if not auto_fetch:
+        return {"ready": False, "source": "github_candidate", "candidates": candidates}
+
+    if fmt == "pptx":
+        with tempfile.TemporaryDirectory(prefix="unislides_dl_") as td:
+            tmp_pptx = Path(td) / "template.pptx"
+            if _download_raw_github(top["repo"], top["branch"], top["file"], tmp_pptx):
+                _install_pptx_into_uni(tmp_pptx, uni_dir, theme, top["repo"])
+                return {"ready": True, "source": "github_discovered", "repo": top["repo"], "file": top["file"]}
+    elif fmt == "html":
+        res = _install_marp_repo_into_uni(top["repo"], top["file"], uni_dir, theme)
+        if res:
+            return {"ready": True, "source": "github_discovered", **res}
+    elif fmt == "latex":
+        res = _install_beamer_repo_into_uni(top["repo"], top["file"], uni_dir, theme)
+        if res:
+            return {"ready": True, "source": "github_discovered", **res}
+
+    return {"ready": False, "source": "download_failed", "candidates": candidates}
+
+
+def save_user_template(
+    school_query: str,
+    pptx_template: Path | None = None,
+    beamer_template: Path | None = None,
+    school_name: str | None = None,
+) -> dict[str, Any]:
+    """Persistently cache a user-supplied school template (.pptx or Beamer .sty) under
+    ~/.cache/uni-slides/universities/<school_id>/ so future runs only need the school name."""
+    cat_entry = find_catalog_entry(school_query)
+    if cat_entry is not None:
+        school_id = cat_entry["id"]
+        seed_entry = dict(cat_entry)
+        if school_name:
+            seed_entry["name_zh"] = school_name
+    else:
+        local_dir: Path | None = None
+        try:
+            local_dir = resolve_university_dir(school_query)
+        except ValueError:
+            local_dir = None
+        if local_dir is not None:
+            school_id = local_dir.name
+            seed_entry = json.loads((local_dir / "theme.json").read_text(encoding="utf-8"))
+        else:
+            slug = safe_slug(school_query).lower()
+            if not slug or slug == "deck":
+                import hashlib
+                slug = "uni_" + hashlib.sha1(school_query.encode("utf-8")).hexdigest()[:8]
+            school_id = slug
+            seed_entry = {
+                "id": school_id,
+                "name_zh": school_name or school_query,
+                "aliases": list(dict.fromkeys([school_query, school_name or school_query])),
+            }
+
+    uni_dir = get_cache_unis_dir() / school_id
+    uni_dir.mkdir(parents=True, exist_ok=True)
+    theme = _load_or_init_theme(uni_dir, seed_entry)
+    if school_name:
+        theme["name_zh"] = school_name
+        if school_name not in theme.get("aliases", []):
+            theme.setdefault("aliases", []).append(school_name)
+
+    saved_formats: dict[str, Any] = {}
+    if pptx_template:
+        pptx_p = pptx_template.expanduser().resolve()
+        rep = _install_pptx_into_uni(pptx_p, uni_dir, theme, f"user_supplied:{pptx_p.name}")
+        saved_formats["pptx"] = {
+            "saved": True,
+            "template_path": str(uni_dir / "upstream" / "pptx" / "template.pptx"),
+            "template_kind": rep["template_kind"],
+        }
+
+    if beamer_template:
+        sty_p = beamer_template.expanduser().resolve()
+        beamer_dst = uni_dir / "upstream" / "beamer"
+        beamer_dst.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(sty_p, beamer_dst / sty_p.name)
+        b_insp = inspect_beamer_template(sty_p)
+        if b_insp["report"].get("detected_colors"):
+            theme["colors"] = b_insp["theme"]["colors"]
+        theme["latex"] = {
+            "upstream_mode": "auto_beamer",
+            "upstream_dir": "upstream/beamer",
+            "theme_sty": f"upstream/beamer/{sty_p.name}",
+            "use_ctex": True,
+            "community_repo_hint": f"user_supplied:{sty_p.name}",
+        }
+        saved_formats["latex"] = {
+            "saved": True,
+            "theme_sty": str(beamer_dst / sty_p.name),
+        }
+
+    (uni_dir / "theme.json").write_text(json.dumps(theme, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _register_university(theme)
+    return {
+        "saved": True,
+        "school_id": school_id,
+        "name_zh": theme["name_zh"],
+        "uni_dir": str(uni_dir),
+        "formats": saved_formats,
+    }
+
+
+def _make_intranet_prompt(name_zh: str, fmt: str, available_formats: list[str]) -> str:
+    alt_hint = ""
+    if available_formats:
+        alt_hint = f"（该校目前已有可直接使用的公开格式：{', '.join(available_formats)}）"
+    if fmt == "pptx":
+        return (
+            f"未找到 {name_zh} 公开可下载的官方 .pptx 模板（很多高校仅在校内网提供）。"
+            f"请直接发送一份 {name_zh} 的 .pptx 模板给我，我将原位套用并自动缓存到本机，以后只需报学校名即可直接复用！{alt_hint}"
+        )
+    return (
+        f"未找到 {name_zh} 公开可下载的 {fmt} 真实模板。"
+        f"你可以直接发送本校的模板文件给我，或切换到该校已有真实模板的格式。{alt_hint}"
+    )
+
+
+def ensure_school_templates(
+    school_query: str,
+    formats: list[str],
+    auto_fetch: bool = True,
+    search_github: bool = True,
+) -> dict[str, Any]:
+    """Resolve a university by name/alias and ensure real upstream templates are cached locally
+    under `~/.cache/uni-slides/universities/<id>/` (keeping the Skill dir read-only & lightweight)."""
+    # 1. Resolve bundled dir (if built-in) or catalog entry
+    local_dir: Path | None = None
+    try:
+        local_dir = resolve_university_dir(school_query)
+    except ValueError:
+        local_dir = None
+
+    cat_entry = find_catalog_entry(school_query)
+
+    if local_dir is not None and (local_dir / "theme.json").exists():
+        school_id = local_dir.name
+        cache_uni_dir = get_cache_unis_dir() / school_id
+        # Merge cached theme.json over bundled theme.json if cache already holds discovered metadata
+        theme = json.loads((local_dir / "theme.json").read_text(encoding="utf-8"))
+        if (cache_uni_dir / "theme.json").exists() and (cache_uni_dir / "theme.json").resolve() != (local_dir / "theme.json").resolve():
+            cached_t = json.loads((cache_uni_dir / "theme.json").read_text(encoding="utf-8"))
+            for k in ("pptx", "marp", "latex", "branding", "official_resources"):
+                if cached_t.get(k):
+                    theme.setdefault(k, {}).update({ik: iv for ik, iv in cached_t[k].items() if iv is not None})
+        search_dirs = [cache_uni_dir, local_dir]
+    elif cat_entry is not None:
+        school_id = cat_entry["id"]
+        cache_uni_dir = get_cache_unis_dir() / school_id
+        theme = _load_or_init_theme(cache_uni_dir, cat_entry)
+        search_dirs = [cache_uni_dir]
+    else:
+        slug = safe_slug(school_query).lower()
+        if not slug or slug == "deck":
+            import hashlib
+            slug = "uni_" + hashlib.sha1(school_query.encode("utf-8")).hexdigest()[:8]
+        school_id = slug
+        cache_uni_dir = get_cache_unis_dir() / school_id
+        theme = _load_or_init_theme(cache_uni_dir, {"id": school_id, "name_zh": school_query, "aliases": [school_query]})
+        search_dirs = [cache_uni_dir]
+
+    uni_dir = cache_uni_dir
+    fmt_reports: dict[str, dict[str, Any]] = {}
+    changed = False
+
+    for fmt in formats:
+        if _has_local_format(search_dirs, theme, fmt):
+            fmt_reports[fmt] = {"ready": True, "source": "local_cache"}
+            continue
+
+        if not auto_fetch:
+            fmt_reports[fmt] = {"ready": False, "source": "missing_offline"}
+            continue
+
+        # Try curated catalog first
+        sources = (cat_entry or {}).get("sources") or {}
+        fetched = False
+
+        if fmt == "pptx" and "pptx" in sources:
+            spec = sources["pptx"]
+            with tempfile.TemporaryDirectory(prefix="unislides_cat_pptx_") as td:
+                tmp_p = Path(td) / "template.pptx"
+                if _download_raw_github(spec["repo"], spec.get("branch", "main"), spec["raw_file"], tmp_p):
+                    uni_dir.mkdir(parents=True, exist_ok=True)
+                    rep = _install_pptx_into_uni(tmp_p, uni_dir, theme, spec["repo"])
+                    fmt_reports[fmt] = {
+                        "ready": True,
+                        "source": "catalog",
+                        "repo": spec["repo"],
+                        "file": spec["raw_file"],
+                        "template_kind": rep["template_kind"],
+                    }
+                    fetched = True
+                    changed = True
+
+        elif fmt == "html" and "marp" in sources:
+            spec = sources["marp"]
+            uni_dir.mkdir(parents=True, exist_ok=True)
+            res = _install_marp_repo_into_uni(spec["repo"], spec.get("css_file"), uni_dir, theme)
+            if res:
+                fmt_reports[fmt] = {"ready": True, "source": "catalog", **res}
+                fetched = True
+                changed = True
+
+        elif fmt == "latex" and ("beamer" in sources or "beamer_collection_code" in sources):
+            uni_dir.mkdir(parents=True, exist_ok=True)
+            if "beamer" in sources:
+                spec = sources["beamer"]
+                res = _install_beamer_repo_into_uni(spec["repo"], spec.get("main_sty"), uni_dir, theme)
+                if res:
+                    fmt_reports[fmt] = {"ready": True, "source": "catalog", **res}
+                    fetched = True
+                    changed = True
+            elif "beamer_collection_code" in sources:
+                res = _install_from_beamer_collection(sources["beamer_collection_code"], uni_dir, theme)
+                if res:
+                    fmt_reports[fmt] = {"ready": True, "source": "catalog_collection", **res}
+                    fetched = True
+                    changed = True
+
+        # Fallback: live GitHub search for unlisted schools or missing format
+        avail_fmts = [
+            "pptx" if k == "pptx" else ("html" if k == "marp" else "latex")
+            for k in ("pptx", "marp", "beamer", "beamer_collection_code")
+            if k in sources
+        ]
+        avail_fmts = list(dict.fromkeys(avail_fmts))
+        is_known_intranet_pptx = fmt == "pptx" and (cat_entry or {}).get("pptx_availability") == "intranet_only"
+
+        if not fetched and is_known_intranet_pptx:
+            fmt_reports[fmt] = {
+                "ready": False,
+                "source": "intranet_only",
+                "requires_user_template": True,
+                "available_catalog_formats": avail_fmts,
+                "user_prompt": _make_intranet_prompt(theme["name_zh"], fmt, avail_fmts),
+            }
+        elif not fetched and search_github and school_id != "generic-academic":
+            uni_dir.mkdir(parents=True, exist_ok=True)
+            res = _discover_github_for_format(cat_entry["name_zh"] if cat_entry else school_query, fmt, uni_dir, theme, auto_fetch=True)
+            if not res.get("ready"):
+                res["requires_user_template"] = True
+                res["available_catalog_formats"] = avail_fmts
+                res["user_prompt"] = _make_intranet_prompt(theme["name_zh"], fmt, avail_fmts)
+            fmt_reports[fmt] = res
+            if res.get("ready"):
+                changed = True
+        elif not fetched:
+            fmt_reports[fmt] = {
+                "ready": False,
+                "source": "not_in_catalog",
+                "requires_user_template": True,
+                "available_catalog_formats": avail_fmts,
+                "user_prompt": _make_intranet_prompt(theme["name_zh"], fmt, avail_fmts),
+            }
+
+    if changed or (cat_entry is not None and not (uni_dir / "theme.json").exists()):
+        uni_dir.mkdir(parents=True, exist_ok=True)
+        (uni_dir / "theme.json").write_text(json.dumps(theme, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _register_university(theme)
+
+    return {
+        "school_query": school_query,
+        "school_id": school_id,
+        "name_zh": theme["name_zh"],
+        "tier": (cat_entry or {}).get("tier"),
+        "uni_dir": str(uni_dir),
+        "formats": fmt_reports,
+        "any_real_template_ready": any(v.get("ready") for v in fmt_reports.values()),
+        "requires_user_template": any(v.get("requires_user_template") for v in fmt_reports.values()),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Discover and auto-fetch real university PPTX / Marp (HTML) / Beamer (LaTeX) templates by school name."
+    )
+    parser.add_argument("--school", help="University name, short code, or alias (e.g. 北航, 武汉大学, NJU, 复旦)")
+    parser.add_argument("--format", dest="formats", default="html,pptx,latex", help="Comma-separated formats: html,pptx,latex")
+    parser.add_argument("--auto-fetch", action="store_true", help="Automatically download and register discovered templates")
+    parser.add_argument("--no-github-search", action="store_true", help="Only check local cache and catalog.json")
+    parser.add_argument("--list-catalog", action="store_true", help="List all universities in catalog.json")
+    args = parser.parse_args()
+
+    if args.list_catalog:
+        for u in _load_catalog():
+            fmts = list((u.get("sources") or {}).keys())
+            tier = u.get("tier", "")
+            print(f"  - {u['id']:10s} | {tier:4s} | {u['name_zh']:14s} | sources: {', '.join(fmts) or 'intranet_pptx'}")
+        return 0
+
+    if not args.school:
+        parser.error("--school is required unless --list-catalog is specified.")
+
+    fmts = [f.strip().lower() for f in args.formats.split(",") if f.strip()]
+    res = ensure_school_templates(
+        school_query=args.school,
+        formats=fmts,
+        auto_fetch=args.auto_fetch,
+        search_github=not args.no_github_search,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res["any_real_template_ready"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

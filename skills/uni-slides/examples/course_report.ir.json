@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0",
+  "meta": {
+    "title": "基于 Raft 协议的轻量级分布式键值存储系统设计与实现",
+    "subtitle": "《分布式系统》课程大作业期末汇报",
+    "author": "第 4 小组（王思远 · 周佳宁 · 赵启航）",
+    "affiliation": "软件学院",
+    "date": "2026-12-18",
+    "venue": "《分布式系统》课程期末展示",
+    "scenario": "course_report",
+    "language": "zh-CN",
+    "aspect_ratio": "16:9",
+    "school_hint": "zju"
+  },
+  "slides": [
+    {
+      "id": "c01",
+      "layout": "cover",
+      "kicker": "COURSE PROJECT REPORT",
+      "title": "基于 Raft 协议的轻量级分布式键值存储系统设计与实现",
+      "subtitle": "高可用共识日志、快照压缩与线性一致读优化",
+      "speaker_notes": "老师和同学们好，我们是第 4 小组，今天汇报我们在《分布式系统》课程中实现的轻量级 Raft KV 存储系统 MiniRaftKV。"
+    },
+    {
+      "id": "c02",
+      "layout": "cards",
+      "section": "01 项目概览",
+      "title": "MiniRaftKV 实现强一致、高吞吐与容错三大核心目标",
+      "cards": [
+        {
+          "badge": "一致性",
+          "title": "完整 Raft 共识",
+          "metric": "100% Pass",
+          "text": "通过领导者选举、日志复制、成员变更及 50 轮网络分区混沌测试。"
+        },
+        {
+          "badge": "性能",
+          "title": "ReadIndex 读优化",
+          "metric": "3.2× QPS",
+          "text": "只读请求绕过日志落盘路径，在保证线性一致的前提下大幅提升读吞吐。"
+        },
+        {
+          "badge": "存储",
+          "title": "异步快照压缩",
+          "metric": "-78% Disk",
+          "text": "基于 LSM-Tree 检查点周期截断历史 Raft 日志，快速拉起落后节点。"
+        }
+      ],
+      "speaker_notes": "系统总计约 4200 行 Go 代码，重点实现了共识正确性、ReadIndex 读路径加速以及异步日志快照三大特性。"
+    },
+    {
+      "id": "c03",
+      "layout": "two_column",
+      "section": "02 架构实现",
+      "title": "状态机解耦设计配合幂等去重表保障精确一次语义",
+      "left": {
+        "title": "关键工程设计",
+        "bullets": [
+          "共识层与存储引擎解耦，通过 ApplyCh 异步批处理提交",
+          "客户端携带 `(ClientID, SeqNum)` 防止超时重试导致重复写入",
+          "Leader 通过心跳 Lease 确认权威，消除只读请求日志写放大",
+          "单机多节点模拟器支持注入丢包、乱序与进程崩溃故障"
+        ]
+      },
+      "right": {
+        "title": "核心提交流程伪代码",
+        "code": "func (kv *KVServer) Put(req PutReq) Resp {\n  if kv.dedup.Seen(req.ClientID, req.Seq) {\n    return kv.dedup.Cached(req.ClientID)\n  }\n  idx, term, isLeader := kv.rf.Start(req)\n  if !isLeader { return ErrWrongLeader }\n  return kv.waitApply(idx, term, timeout)\n}",
+        "caption": "图 1：写请求幂等拦截与 Raft 日志提交核心逻辑"
+      },
+      "speaker_notes": "左侧展示整体解耦架构，右侧是我们写路径的核心去重和等待提交代码。"
+    },
+    {
+      "id": "c04",
+      "layout": "figure",
+      "section": "03 压测结果",
+      "title": "并发扩展压测中 ReadIndex 读优化将吞吐提升至 3.2 倍",
+      "figure": {
+        "chart": {
+          "type": "line",
+          "title": "5 节点集群不同并发客户端下的吞吐量曲线 (kOps/s)",
+          "x_label": "并发客户端数",
+          "y_label": "吞吐量 (kOps/s)",
+          "labels": ["16", "32", "64", "128", "256"],
+          "series": [
+            { "name": "全日志读 (LogRead)", "values": [4.2, 7.5, 11.3, 13.8, 14.1] },
+            { "name": "ReadIndex 读优化", "values": [12.8, 23.4, 35.6, 43.2, 45.1] }
+          ]
+        },
+        "caption": "图 2：80% 读 / 20% 写混合负载下的集群吞吐量对比。",
+        "takeaways": [
+          "256 并发下峰值吞吐达到 45.1 kOps/s，较全日志读提升 3.2×",
+          "P99 读延迟从 28.4 ms 降至 7.6 ms，显著缓解磁盘 fsync 瓶颈"
+        ]
+      },
+      "speaker_notes": "通过对比可以看到，消除只读请求的落盘开销后，集群吞吐随并发度几乎线性增长。"
+    },
+    {
+      "id": "c05",
+      "layout": "table",
+      "section": "03 容错验证",
+      "title": "混沌故障注入测试验证系统在多类异常下零数据丢失",
+      "table": {
+        "headers": ["故障场景", "注入时长", "自动恢复耗时", "线性一致性检查"],
+        "rows": [
+          ["Leader 突然宕机", "30 s", "1.1 s", "通过 (0 丢失)"],
+          ["少数派网络分区 (2 vs 3)", "60 s", "0.4 s", "通过 (无脑裂)"],
+          ["随机 15% 丢包 + 乱序", "120 s", "持续可用", "通过 (0 冲突)"],
+          ["节点磁盘清空后重启", "—", "2.8 s (快照同步)", "通过 (状态一致)"]
+        ],
+        "highlight_row": 3,
+        "caption": "表 1：基于 Porcupine 线性一致性检验器的混沌测试汇总。"
+      },
+      "speaker_notes": "我们接入了 Porcupine 线性一致性验证工具，在四类典型分布式故障下均实现零数据丢失、无脑裂。"
+    },
+    {
+      "id": "c06",
+      "layout": "closing",
+      "title": "谢谢聆听 · 欢迎提问",
+      "subtitle": "代码仓库与压测脚本已开源至课程 GitLab",
+      "contact": {
+        "email": "group4@course.example.edu.cn",
+        "github": "github.com/group4/miniraft-kv"
+      },
+      "speaker_notes": "感谢老师和同学们的聆听，欢迎就协议细节或测试方案提问！"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "fdu",
+  "name_zh": "复旦大学",
+  "name_en": "Fudan University",
+  "short_name": "FDU",
+  "archetype": "fdu-split",
+  "aliases": ["复旦", "复旦大学", "Fudan", "FDU"],
+  "motto": "博学而笃志，切问而近思",
+  "colors": {
+    "primary": "#004098",
+    "primary_dark": "#002660",
+    "secondary": "#1A5BB5",
+    "accent": "#004098",
+    "background": "#FFFFFF",
+    "surface": "#F4F7FC",
+    "text": "#1A1A1A",
+    "muted": "#595959",
+    "border": "#D6E0EE",
+    "on_primary": "#FFFFFF"
+  },
+  "typography": {
+    "heading_zh": "Heiti SC, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "body_zh": "Heiti SC, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "heading_en": "Helvetica Neue, Arial, sans-serif",
+    "body_en": "Helvetica Neue, Arial, sans-serif",
+    "mono": "Menlo, Consolas, monospace",
+    "pptx_heading_font": "Microsoft YaHei",
+    "pptx_body_font": "Microsoft YaHei"
+  },
+  "branding": {
+    "logo_path": "upstream/assets/logo.png",
+    "logo_white_path": "upstream/assets/logo_white.png",
+    "watermark_path": "upstream/assets/watermark.png",
+    "logo_monogram": "FDU",
+    "footer_template": "{school_zh} · {venue}"
+  },
+  "pptx": {
+    "template_path": "upstream/pptx/template.pptx",
+    "template_kind": "clone_slides",
+    "aspect_ratio": "16:9",
+    "prototype_slides": {
+      "cover": 0,
+      "toc": 1,
+      "section": 2,
+      "content": 3,
+      "closing": 14
+    },
+    "layout_map": {}
+  },
+  "marp": {
+    "mode": "fdu_blue",
+    "upstream_dir": "upstream/marp",
+    "css_file": "themes/FDUBlue.css",
+    "theme_name": "FDUBlue"
+  },
+  "latex": {
+    "upstream_mode": "fdu_chenyadong",
+    "upstream_dir": "upstream/beamer",
+    "theme_sty": "upstream/beamer/fudan_beamer.sty",
+    "use_ctex": true,
+    "community_repo_hint": "https://github.com/chenyadong1101/Fudan-beamer"
+  },
+  "official_resources": {
+    "upstream_beamer": "https://github.com/chenyadong1101/Fudan-beamer (fudan_beamer.sty, LPPL-1.3c)",
+    "vi_portal_note": "基于 Fudan-beamer 真实版式（复旦蓝 #004098/#002660 顶栏 + 右下复旦校徽水印 + 四段式页脚）构建。"
+  }
+}

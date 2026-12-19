@@ -1,0 +1,52 @@
+{
+  "id": "generic-academic",
+  "name_zh": "通用学术风格",
+  "name_en": "Generic Academic",
+  "short_name": "ACAD",
+  "archetype": "academic-clean",
+  "aliases": ["generic", "academic", "通用", "学术", "默认"],
+  "motto": "",
+  "colors": {
+    "primary": "#1B365D",
+    "primary_dark": "#10233E",
+    "secondary": "#335C8E",
+    "accent": "#8C6D2E",
+    "background": "#FFFFFF",
+    "surface": "#F6F8FB",
+    "text": "#1A1A1A",
+    "muted": "#595959",
+    "border": "#D9DFE8",
+    "on_primary": "#FFFFFF"
+  },
+  "typography": {
+    "heading_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Heiti SC, sans-serif",
+    "body_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "heading_en": "Helvetica Neue, Arial, sans-serif",
+    "body_en": "Helvetica Neue, Arial, sans-serif",
+    "mono": "Menlo, Consolas, monospace",
+    "pptx_heading_font": "Microsoft YaHei",
+    "pptx_body_font": "Microsoft YaHei"
+  },
+  "branding": {
+    "logo_path": null,
+    "logo_monogram": "ACAD",
+    "footer_template": "{school_zh} · {venue}"
+  },
+  "pptx": {
+    "template_path": null,
+    "template_kind": "archetype_chrome",
+    "aspect_ratio": "16:9",
+    "layout_map": {}
+  },
+  "latex": {
+    "upstream_mode": "generic",
+    "upstream_dir": null,
+    "theme_sty": null,
+    "use_ctex": true,
+    "community_repo_hint": ""
+  },
+  "official_resources": {
+    "vi_portal_note": "克制极简的通用学术模板；可通过 --template 传入任意高校官方 .pptx 模板或 --beamer-template 传入 Beamer .sty。",
+    "license": "MIT"
+  }
+}

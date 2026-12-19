@@ -1,0 +1,70 @@
+{
+  "id": "thu",
+  "name_zh": "清华大学",
+  "name_en": "Tsinghua University",
+  "short_name": "THU",
+  "archetype": "thu-topbar",
+  "aliases": ["清华", "清华大学", "Tsinghua", "THU"],
+  "motto": "自强不息，厚德载物",
+  "colors": {
+    "primary": "#660874",
+    "primary_dark": "#43064C",
+    "secondary": "#82318E",
+    "accent": "#9A7B3E",
+    "background": "#FFFFFF",
+    "surface": "#F8F6FA",
+    "text": "#1F1F1F",
+    "muted": "#595959",
+    "border": "#DDD6E2",
+    "on_primary": "#FFFFFF"
+  },
+  "typography": {
+    "heading_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, SimHei, sans-serif",
+    "body_zh": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "heading_en": "Gill Sans, Helvetica Neue, Arial, sans-serif",
+    "body_en": "Gill Sans, Helvetica Neue, Arial, sans-serif",
+    "mono": "Menlo, Consolas, monospace",
+    "pptx_heading_font": "Microsoft YaHei",
+    "pptx_body_font": "Microsoft YaHei"
+  },
+  "branding": {
+    "logo_path": "upstream/assets/logo.png",
+    "logo_white_path": "upstream/assets/logo_white.png",
+    "logo_monogram": "THU",
+    "footer_template": "{school_zh} · {venue}"
+  },
+  "pptx": {
+    "template_path": "upstream/pptx/template.pptx",
+    "template_kind": "master_layouts",
+    "aspect_ratio": "16:9",
+    "layout_map": {
+      "cover": 0,
+      "content": 1,
+      "toc": 2,
+      "section": 3,
+      "two_column": 4,
+      "comparison": 5,
+      "title_only": 6,
+      "blank": 7
+    }
+  },
+  "marp": {
+    "mode": "thu_marp",
+    "upstream_dir": "upstream/marp",
+    "css_file": null,
+    "theme_name": "gaia"
+  },
+  "latex": {
+    "upstream_mode": "thu_tuna",
+    "upstream_dir": "upstream/beamer",
+    "theme_sty": "upstream/beamer/Tsinghua.sty",
+    "use_ctex": true,
+    "community_repo_hint": "https://github.com/tuna/THU-Beamer-Theme & https://github.com/atomiechen/THU-PPT-Theme"
+  },
+  "official_resources": {
+    "vi_portal_url": "https://vi.tsinghua.edu.cn/",
+    "upstream_pptx": "https://github.com/atomiechen/THU-PPT-Theme (v3顶边白底16-9.pptx)",
+    "upstream_beamer": "https://github.com/tuna/THU-Beamer-Theme (Tsinghua.sty, LPPL-1.3c)",
+    "vi_portal_note": "基于 THU-PPT-Theme 真实母版与 TUNA THU-Beamer-Theme 构建；官方全套模板可从 vi.tsinghua.edu.cn 下载。"
+  }
+}

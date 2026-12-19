@@ -1,0 +1,15 @@
+# Python & Node environments
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+
+# Generated demos & temporary scratch
+demo_output/
+work/
+.DS_Store
+
+# Never commit downloaded binary university templates into the Skill repo
+# (Runtime downloads live in ~/.cache/uni-slides/)
+skills/uni-slides/templates/universities/*/upstream/

@@ -1,0 +1,55 @@
+name: CI & Catalog Link Health
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly Monday 02:00 UTC upstream template health audit
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+jobs:
+  test-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python & Marp dependencies
+        run: |
+          uv sync --extra dev
+          npm install
+
+      - name: Compile check & offline catalog validation
+        run: |
+          uv run python -m py_compile skills/uni-slides/scripts/*.py
+          uv run skills/uni-slides/scripts/verify_catalog.py
+
+      - name: Sync core 6 university templates into cache & run test suite
+        run: |
+          uv run skills/uni-slides/scripts/fetch_templates.py --all
+          uv run pytest -v
+
+  verify-catalog-remote:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Verify all catalog.json upstream GitHub repos & .pptx paths
+        run: |
+          uv run skills/uni-slides/scripts/verify_catalog.py --check-remote --workers 8

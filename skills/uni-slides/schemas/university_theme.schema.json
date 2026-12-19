@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uni-slides.local/schemas/university_theme.schema.json",
+  "title": "Uni-Slides University Theme Configuration",
+  "type": "object",
+  "required": ["id", "name_zh", "name_en", "short_name", "colors"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_-]+$" },
+    "name_zh": { "type": "string", "minLength": 1 },
+    "name_en": { "type": "string", "minLength": 1 },
+    "short_name": { "type": "string", "minLength": 1 },
+    "archetype": {
+      "type": "string",
+      "enum": [
+        "thu-topbar",
+        "pku-classic",
+        "zju-split",
+        "fdu-split",
+        "sjtu-vi",
+        "ustc-academic",
+        "academic-clean"
+      ]
+    },
+    "aliases": { "type": "array", "items": { "type": "string" } },
+    "motto": { "type": "string" },
+    "colors": {
+      "type": "object",
+      "required": ["primary", "secondary", "accent", "background", "surface", "text", "muted"],
+      "properties": {
+        "primary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "primary_dark": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "secondary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "background": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "surface": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "text": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "muted": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "border": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "on_primary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "typography": { "type": "object" },
+    "branding": {
+      "type": "object",
+      "properties": {
+        "logo_path": { "type": ["string", "null"] },
+        "logo_white_path": { "type": ["string", "null"] },
+        "wordmark_path": { "type": ["string", "null"] },
+        "wordmark_white_path": { "type": ["string", "null"] },
+        "watermark_path": { "type": ["string", "null"] },
+        "cover_decor_path": { "type": ["string", "null"] },
+        "logo_monogram": { "type": "string" },
+        "footer_template": { "type": "string" }
+      }
+    },
+    "pptx": {
+      "type": "object",
+      "properties": {
+        "template_path": { "type": ["string", "null"] },
+        "template_kind": { "type": "string", "enum": ["master_layouts", "archetype_chrome"] },
+        "aspect_ratio": { "type": "string", "enum": ["16:9", "4:3"] },
+        "layout_map": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "latex": {
+      "type": "object",
+      "properties": {
+        "upstream_mode": { "type": "string" },
+        "upstream_dir": { "type": ["string", "null"] },
+        "theme_sty": { "type": ["string", "null"] },
+        "use_ctex": { "type": "boolean" },
+        "community_repo_hint": { "type": "string" }
+      }
+    },
+    "official_resources": { "type": "object" }
+  }
+}
