@@ -770,3 +770,52 @@ d.save({str(tmp_path / "sample.docx")!r})
     assert p_docx.returncode == 0, f"DOCX extract failed:\n{p_docx.stdout}\n{p_docx.stderr}"
     docx_sum = json.loads(p_docx.stdout)
     assert docx_sum["source_type"] == "docx" and docx_sum["tables_count"] == 1 and docx_sum["figures_count"] == 1
+
+
+def test_multi_variant_pptx_resolution_and_isolation(tmp_path: Path, monkeypatch: Any) -> None:
+    """Verify catalog pptx_variants resolution (default vs named/aliased variant) and isolated caching."""
+    import json
+    import pytest
+    import discover_template as dt
+    from common import load_theme
+
+    fdu = dt.find_catalog_entry("复旦大学")
+    assert fdu is not None
+    variants = dt._list_catalog_pptx_variants(fdu)
+    assert len(variants) >= 2
+    assert variants[0]["default"] is True and variants[0]["id"] == "blue_formal"
+    assert any(v["id"] == "campus_photo" for v in variants)
+
+    # Default aliases map cleanly to None (default slot) with template-assets URL
+    for q in (None, "default", "blue_formal", "蓝白通栏"):
+        vid, spec = dt._resolve_pptx_variant(fdu, q)
+        assert vid is None
+        assert spec is not None and "template-assets/fdu_blue_defense.pptx" in spec.get("url", "")
+
+    # Variant id / Chinese alias maps cleanly to campus_photo (JinnyWong/FudanPPT)
+    for q in ("campus_photo", "校园大图版", "校园", "campus"):
+        vid, spec = dt._resolve_pptx_variant(fdu, q)
+        assert vid == "campus_photo"
+        assert spec is not None and spec.get("repo") == "JinnyWong/FudanPPT"
+
+    with pytest.raises(ValueError, match="Unknown PPTX variant"):
+        dt._resolve_pptx_variant(fdu, "nonexistent_style_xyz")
+
+    # Isolated cache verification: installing a variant does not overwrite the default template slot
+    iso_cache = tmp_path / "iso_cache"
+    monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(iso_cache))
+    uni_dir = iso_cache / "universities" / "fdu"
+    uni_dir.mkdir(parents=True)
+    default_tpl = _make_mock_university_pptx(tmp_path / "def.pptx", tmp_path / "logo1.png")
+    variant_tpl = _make_mock_university_pptx(tmp_path / "var.pptx", tmp_path / "logo2.png")
+    theme = dt._load_or_init_theme(uni_dir, fdu)
+    dt._install_pptx_into_uni(default_tpl, uni_dir, theme, "https://example.com/default.pptx", variant_id=None, source_key="url:default")
+    dt._install_pptx_into_uni(variant_tpl, uni_dir, theme, "JinnyWong/FudanPPT", variant_id="campus_photo", source_key="gh:campus")
+    (uni_dir / "theme.json").write_text(json.dumps(theme, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    t_def = load_theme(school="fdu")
+    t_var = load_theme(school="fdu", pptx_variant="campus_photo")
+    assert Path(t_def["_meta"]["resolved_pptx_template"]).name == "template.pptx"
+    assert "variants/campus_photo/template.pptx" not in t_def["_meta"]["resolved_pptx_template"]
+    assert "variants/campus_photo/template.pptx" in t_var["_meta"]["resolved_pptx_template"]
+    assert t_var["pptx"]["active_variant"] == "campus_photo"

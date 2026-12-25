@@ -150,12 +150,13 @@ cd uni-slides
 uv run ~/.gemini/config/skills/uni-slides/scripts/extract_source.py \
   ./my_thesis.pdf --out ./extracted_assets --draft-ir ./draft.ir.json
 
-# 1. 直接指定任意高校名 + 格式（自动按需缓存到 ~/.cache/uni-slides/）
+# 1. 直接指定任意高校名 + 格式（自动按需缓存到 ~/.cache/uni-slides/；多风格高校可用 --variant 切换）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/thesis_defense.ir.json \
-  --school "北京大学" \
+  --school "复旦大学" \
   --formats html,pptx,latex \
-  --out ./pku_thesis_defense
+  --out ./fdu_thesis_defense
+# 可选切换同校其他风格（如复旦校园实景大图版）：追加 --variant campus_photo
 
 # 2. 内网高校 / 任意高校：导入本校 .pptx 一次并永久记住（同时自动解锁 PPTX + HTML）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \

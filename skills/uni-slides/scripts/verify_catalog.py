@@ -207,6 +207,32 @@ def verify_catalog(
                 else:
                     remote_tasks.append((uid, "pptx_url", (spec["url"], spec.get("referer") or "", spec.get("archive") or "")))
 
+        if "pptx_variants" in sources:
+            v_list = sources["pptx_variants"]
+            if not isinstance(v_list, list):
+                errors.append(f"'{uid}': pptx_variants must be a list")
+            else:
+                seen_vids: set[str] = set()
+                for vi, vspec in enumerate(v_list):
+                    vid = vspec.get("id", "")
+                    if not vid or not re.fullmatch(r"[a-z0-9_\-]+", vid):
+                        errors.append(f"'{uid}': pptx_variants[{vi}] invalid id '{vid}'")
+                    elif vid in seen_vids:
+                        errors.append(f"'{uid}': duplicate pptx_variants id '{vid}'")
+                    seen_vids.add(vid)
+                    if not vspec.get("label"):
+                        errors.append(f"'{uid}': pptx_variants[{vi}] ('{vid}') missing label")
+                    v_has_repo = bool(vspec.get("repo") and vspec.get("raw_file"))
+                    v_has_url = bool(vspec.get("url"))
+                    if not (v_has_repo or v_has_url):
+                        errors.append(f"'{uid}': pptx_variants[{vi}] ('{vid}') must specify (repo and raw_file) or url")
+                    elif check_remote:
+                        v_uid = f"{uid}:{vid}"
+                        if v_has_repo:
+                            github_pptx_groups.setdefault((vspec["repo"], vspec.get("branch", "main")), []).append((v_uid, vspec["raw_file"]))
+                        else:
+                            remote_tasks.append((v_uid, "pptx_url", (vspec["url"], vspec.get("referer") or "", vspec.get("archive") or "")))
+
         if "marp" in sources:
             counts["marp"] += 1
             spec = sources["marp"]

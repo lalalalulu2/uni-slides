@@ -132,10 +132,11 @@ UPSTREAM_SPECS: dict[str, dict[str, Any]] = {
     "fdu": {
         "sources": [
             {
-                "repo": "JinnyWong/FudanPPT",
-                "branch": "main",
-                "raw_files": [
-                    ("Series2/复旦大学PPT模板4.pptx", "upstream/pptx/template.pptx"),
+                "direct_files": [
+                    (
+                        "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/fdu_blue_defense.pptx",
+                        "upstream/pptx/template.pptx",
+                    ),
                 ],
             },
             {
@@ -274,6 +275,23 @@ def _ensure_repo(repo: str, cache_name: str, cache_dir: Path | None, tmp_root: P
     return dest
 
 
+def _download_direct_url_file(url: str, dest: Path) -> bool:
+    """Download a direct HTTP/HTTPS binary asset (e.g. GitHub Release template asset)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        proc = subprocess.run(
+            ["curl", "-fsSL", "--max-time", "60", "--retry", "2", "--retry-delay", "1", "--retry-all-errors", url, "-o", str(dest)],
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        if proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256:
+            return True
+    except subprocess.TimeoutExpired:
+        pass
+    return False
+
+
 def _download_raw_github_file(repo: str, branch: str, rel_path: str, dest: Path) -> bool:
     """Download a single file from official GitHub (raw URL first, then blobless partial git checkout)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -330,6 +348,21 @@ def fetch_school(school_id: str, cache_dir: Path | None = None) -> dict[str, Any
     with tempfile.TemporaryDirectory(prefix="unislides_fetch_") as tmp:
         tmp_root = Path(tmp)
         for src_cfg in spec["sources"]:
+            # Direct HTTPS URL download path (e.g. GitHub Release template assets)
+            if src_cfg.get("direct_files"):
+                for url, rel_dst in src_cfg["direct_files"]:
+                    dp = uni_dir / rel_dst
+                    marker = dp.with_suffix(dp.suffix + ".source")
+                    already_same = dp.exists() and dp.stat().st_size > 256 and marker.exists() and marker.read_text(encoding="utf-8").strip() == url
+                    if already_same:
+                        copied.append(rel_dst)
+                    elif _download_direct_url_file(url, dp):
+                        marker.write_text(url + "\n", encoding="utf-8")
+                        copied.append(rel_dst)
+                    else:
+                        missing.append(url)
+                continue
+
             # Fast single-file raw download path (avoids cloning 500MB binary PPTX repos)
             if src_cfg.get("raw_files"):
                 branch = src_cfg.get("branch", "main")

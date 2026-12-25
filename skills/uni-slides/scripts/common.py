@@ -208,6 +208,7 @@ def load_theme(
     logo_override: str | None = None,
     pptx_template_override: str | None = None,
     latex_sty_override: str | None = None,
+    pptx_variant: str | None = None,
 ) -> dict[str, Any]:
     if theme_json_path:
         tp = Path(theme_json_path).expanduser().resolve()
@@ -220,12 +221,12 @@ def load_theme(
         theme = json.loads(tp.read_text(encoding="utf-8"))
         sid = theme.get("id") or base_dir.name
         cache_uni_dir = (get_cache_unis_dir() / sid).resolve()
-        # If cache holds a newer/enriched theme.json for this school (e.g. newly discovered format), overlay it
+        # If cache holds a newer/enriched theme.json for this school (e.g. newly discovered format or variants), overlay it
         cached_tp = cache_uni_dir / "theme.json"
         if cached_tp.exists() and cached_tp.resolve() != tp.resolve():
             try:
                 cached_theme = json.loads(cached_tp.read_text(encoding="utf-8"))
-                for section_key in ("pptx", "marp", "latex", "branding", "official_resources"):
+                for section_key in ("pptx", "pptx_variants", "marp", "latex", "branding", "official_resources"):
                     if cached_theme.get(section_key):
                         theme.setdefault(section_key, {}).update(
                             {k: v for k, v in cached_theme[section_key].items() if v is not None}
@@ -255,6 +256,15 @@ def load_theme(
     branding.setdefault("footer_template", "{school_zh} · {venue}")
 
     pptx_cfg = theme.setdefault("pptx", {})
+    if pptx_variant:
+        v_cfg = (theme.get("pptx_variants") or {}).get(pptx_variant)
+        if isinstance(v_cfg, dict):
+            pptx_cfg = dict(pptx_cfg)
+            for vk in ("template_path", "template_kind", "aspect_ratio", "layout_map", "prototype_slides", "catalog_source_id"):
+                if vk in v_cfg and v_cfg[vk] is not None:
+                    pptx_cfg[vk] = v_cfg[vk]
+            pptx_cfg["active_variant"] = pptx_variant
+            theme["pptx"] = pptx_cfg
     pptx_cfg.setdefault("aspect_ratio", "16:9")
     pptx_cfg.setdefault("template_kind", "master_layouts" if pptx_cfg.get("template_path") else "archetype_chrome")
     pptx_cfg.setdefault("layout_map", {})

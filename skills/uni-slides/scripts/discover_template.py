@@ -590,23 +590,122 @@ def _fetch_catalog_pptx(spec: dict[str, Any], out_pptx: Path) -> bool:
             return False
 
 
-def _install_pptx_into_uni(pptx_src: Path, uni_dir: Path, theme: dict[str, Any], source_repo: str) -> dict[str, Any]:
-    dst = uni_dir / "upstream" / "pptx" / "template.pptx"
+def _pptx_source_key(spec: dict[str, Any] | None) -> str | None:
+    if not spec:
+        return None
+    if spec.get("url"):
+        return f"url:{spec['url']}"
+    if spec.get("repo") and spec.get("raw_file"):
+        return f"gh:{spec['repo']}@{spec.get('branch', 'main')}:{spec['raw_file']}"
+    return None
+
+
+def _list_catalog_pptx_variants(cat_entry: dict[str, Any] | None) -> list[dict[str, Any]]:
+    sources = (cat_entry or {}).get("sources") or {}
+    out: list[dict[str, Any]] = []
+    default_spec = sources.get("pptx")
+    if isinstance(default_spec, dict):
+        out.append({
+            "id": default_spec.get("variant_id") or "default",
+            "label": default_spec.get("label") or "默认模板",
+            "default": True,
+            "aliases": default_spec.get("aliases") or [],
+        })
+    for v in sources.get("pptx_variants") or []:
+        if isinstance(v, dict) and v.get("id"):
+            out.append({
+                "id": v["id"],
+                "label": v.get("label") or v["id"],
+                "default": False,
+                "aliases": v.get("aliases") or [],
+            })
+    return out
+
+
+def _resolve_pptx_variant(
+    cat_entry: dict[str, Any] | None,
+    variant_query: str | None,
+) -> tuple[str | None, dict[str, Any] | None]:
+    """Resolve optional --variant against a university's default pptx and pptx_variants.
+    Returns (resolved_variant_id_or_None_for_default, catalog_pptx_spec)."""
+    sources = (cat_entry or {}).get("sources") or {}
+    default_spec = sources.get("pptx")
+    variants = sources.get("pptx_variants") or []
+    if not variant_query or not variant_query.strip():
+        return None, default_spec
+
+    q = variant_query.strip().lower()
+    # 1. Exact match against default variant metadata
+    if isinstance(default_spec, dict):
+        def_cands = [
+            "default",
+            default_spec.get("variant_id") or "",
+            default_spec.get("label") or "",
+            *(default_spec.get("aliases") or []),
+        ]
+        if any(q == str(c).strip().lower() for c in def_cands if c):
+            return None, default_spec
+
+    # 2. Exact match against pptx_variants
+    for v in variants:
+        cands = [v.get("id") or "", v.get("label") or "", *(v.get("aliases") or [])]
+        if any(q == str(c).strip().lower() for c in cands if c):
+            return v["id"], v
+
+    # 3. Substring match (e.g. user says "校园大图版" matching alias "校园大图" or label "校园实景大图版")
+    for v in variants:
+        cands = [v.get("id") or "", v.get("label") or "", *(v.get("aliases") or [])]
+        if any((c and (q in str(c).lower() or str(c).lower() in q)) for c in cands):
+            return v["id"], v
+    if isinstance(default_spec, dict):
+        def_cands = [
+            default_spec.get("variant_id") or "",
+            default_spec.get("label") or "",
+            *(default_spec.get("aliases") or []),
+        ]
+        if any((c and (q in str(c).lower() or str(c).lower() in q)) for c in def_cands):
+            return None, default_spec
+
+    avail = ", ".join(f"{x['id']}({x['label']})" for x in _list_catalog_pptx_variants(cat_entry))
+    school_lbl = (cat_entry or {}).get("name_zh") or (cat_entry or {}).get("id") or "this school"
+    raise ValueError(f"Unknown PPTX variant '{variant_query}' for {school_lbl}. Available: {avail or 'default'}")
+
+
+def _install_pptx_into_uni(
+    pptx_src: Path,
+    uni_dir: Path,
+    theme: dict[str, Any],
+    source_repo: str,
+    variant_id: str | None = None,
+    source_key: str | None = None,
+) -> dict[str, Any]:
+    if variant_id:
+        rel_path = f"upstream/pptx/variants/{variant_id}/template.pptx"
+    else:
+        rel_path = "upstream/pptx/template.pptx"
+    dst = uni_dir / rel_path
     dst.parent.mkdir(parents=True, exist_ok=True)
     _normalize_potx_to_pptx(pptx_src, dst)
     inspected = inspect_pptx_template(dst, out_dir=None, school_id=theme["id"], name_zh=theme["name_zh"])
     rep = inspected["report"]
-    theme["pptx"] = {
-        "template_path": "upstream/pptx/template.pptx",
+    upstream_url = source_repo if source_repo.startswith(("http://", "https://", "user_supplied:")) else f"https://github.com/{source_repo}"
+    pptx_meta = {
+        "template_path": rel_path,
         "template_kind": rep["template_kind"],
         "aspect_ratio": rep["aspect_ratio"],
         "layout_map": rep["layout_map"],
         "prototype_slides": rep.get("prototype_slides", {}),
     }
+    if source_key:
+        pptx_meta["catalog_source_id"] = source_key
+    if variant_id:
+        pptx_meta["upstream_pptx"] = upstream_url
+        theme.setdefault("pptx_variants", {})[variant_id] = pptx_meta
+    else:
+        theme["pptx"] = pptx_meta
+        theme.setdefault("official_resources", {})["upstream_pptx"] = upstream_url
     if rep.get("dominant_shape_colors") and theme.get("colors", {}).get("primary") == "#1B365D":
         theme["colors"] = inspected["theme"]["colors"]
-    upstream_url = source_repo if source_repo.startswith(("http://", "https://", "user_supplied:")) else f"https://github.com/{source_repo}"
-    theme.setdefault("official_resources", {})["upstream_pptx"] = upstream_url
     return rep
 
 
@@ -986,14 +1085,42 @@ def _install_from_beamer_collection(code: str, uni_dir: Path, theme: dict[str, A
         return {"repo": repo, "collection_code": code}
 
 
-def _has_local_format(search_dirs: list[Path], theme: dict[str, Any], fmt: str) -> bool:
+def _has_local_format(
+    search_dirs: list[Path],
+    theme: dict[str, Any],
+    fmt: str,
+    variant_id: str | None = None,
+    expected_source_key: str | None = None,
+    check_staleness: bool = False,
+) -> bool:
     for d in search_dirs:
         if not d.exists():
             continue
         if fmt == "pptx":
-            rel = (theme.get("pptx") or {}).get("template_path")
-            if rel and (d / rel).exists():
-                return True
+            if variant_id:
+                v_cfg = (theme.get("pptx_variants") or {}).get(variant_id) or {}
+                rel = v_cfg.get("template_path")
+                if rel and (d / rel).exists():
+                    if check_staleness and expected_source_key and v_cfg.get("catalog_source_id") != expected_source_key:
+                        return False
+                    return True
+            else:
+                pptx_cfg = theme.get("pptx") or {}
+                rel = pptx_cfg.get("template_path")
+                if rel and (d / rel).exists():
+                    if check_staleness and expected_source_key:
+                        upstream = str((theme.get("official_resources") or {}).get("upstream_pptx", ""))
+                        if upstream.startswith("user_supplied:"):
+                            return True
+                        cached_key = pptx_cfg.get("catalog_source_id")
+                        if cached_key and cached_key != expected_source_key:
+                            return False
+                        if not cached_key and expected_source_key.startswith("url:"):
+                            # Refresh old pre-variant cache if default migrated to a direct URL asset
+                            marker = (d / rel).with_suffix((d / rel).suffix + ".source")
+                            if not (marker.exists() and marker.read_text(encoding="utf-8").strip() == expected_source_key[4:]):
+                                return False
+                    return True
         elif fmt == "html":
             marp = theme.get("marp") or {}
             if marp.get("mode") and marp.get("mode") != "generic":
@@ -1169,11 +1296,14 @@ def ensure_school_templates(
     formats: list[str],
     auto_fetch: bool = True,
     search_github: bool = True,
+    variant: str | None = None,
 ) -> dict[str, Any]:
     """Resolve a university by name/alias and ensure real upstream templates are cached locally
     under `~/.cache/uni-slides/universities/<id>/` (keeping the Skill dir read-only & lightweight)."""
     # 1. Resolve catalog entry first (exact ID/alias) so e.g. 'swufe' never collides with cached 'swu'
     cat_entry = find_catalog_entry(school_query)
+    selected_variant_id, selected_pptx_spec = _resolve_pptx_variant(cat_entry, variant)
+    expected_pptx_key = _pptx_source_key(selected_pptx_spec)
     local_dir: Path | None = None
     try:
         local_dir = resolve_university_dir(cat_entry["id"] if cat_entry is not None else school_query)
@@ -1187,7 +1317,7 @@ def ensure_school_templates(
         theme = json.loads((local_dir / "theme.json").read_text(encoding="utf-8"))
         if (cache_uni_dir / "theme.json").exists() and (cache_uni_dir / "theme.json").resolve() != (local_dir / "theme.json").resolve():
             cached_t = json.loads((cache_uni_dir / "theme.json").read_text(encoding="utf-8"))
-            for k in ("pptx", "marp", "latex", "branding", "official_resources"):
+            for k in ("pptx", "pptx_variants", "marp", "latex", "branding", "official_resources"):
                 if cached_t.get(k):
                     theme.setdefault(k, {}).update({ik: iv for ik, iv in cached_t[k].items() if iv is not None})
         search_dirs = [cache_uni_dir, local_dir]
@@ -1211,8 +1341,15 @@ def ensure_school_templates(
     changed = False
 
     for fmt in formats:
-        if _has_local_format(search_dirs, theme, fmt):
-            fmt_reports[fmt] = {"ready": True, "source": "local_cache"}
+        if _has_local_format(
+            search_dirs,
+            theme,
+            fmt,
+            variant_id=selected_variant_id if fmt == "pptx" else None,
+            expected_source_key=expected_pptx_key if fmt == "pptx" else None,
+            check_staleness=auto_fetch,
+        ):
+            fmt_reports[fmt] = {"ready": True, "source": "local_cache", **({"variant": selected_variant_id or "default"} if fmt == "pptx" else {})}
             continue
 
         if not auto_fetch:
@@ -1223,17 +1360,26 @@ def ensure_school_templates(
         sources = (cat_entry or {}).get("sources") or {}
         fetched = False
 
-        if fmt == "pptx" and "pptx" in sources:
-            spec = sources["pptx"]
+        if fmt == "pptx" and selected_pptx_spec is not None:
+            spec = selected_pptx_spec
             with tempfile.TemporaryDirectory(prefix="unislides_cat_pptx_") as td:
                 tmp_p = Path(td) / "template.pptx"
                 if _fetch_catalog_pptx(spec, tmp_p):
                     uni_dir.mkdir(parents=True, exist_ok=True)
                     src_label = spec.get("repo") or spec.get("url", "")
-                    rep = _install_pptx_into_uni(tmp_p, uni_dir, theme, src_label)
+                    rep = _install_pptx_into_uni(
+                        tmp_p,
+                        uni_dir,
+                        theme,
+                        src_label,
+                        variant_id=selected_variant_id,
+                        source_key=expected_pptx_key,
+                    )
                     fmt_reports[fmt] = {
                         "ready": True,
-                        "source": "catalog",
+                        "source": "catalog_variant" if selected_variant_id else "catalog",
+                        "variant": selected_variant_id or spec.get("variant_id") or "default",
+                        "label": spec.get("label"),
                         "repo": spec.get("repo"),
                         "url": spec.get("url"),
                         "file": spec.get("raw_file") or spec.get("zip_member"),
@@ -1338,6 +1484,8 @@ def ensure_school_templates(
         "name_zh": theme["name_zh"],
         "tier": (cat_entry or {}).get("tier"),
         "uni_dir": str(uni_dir),
+        "selected_variant": selected_variant_id,
+        "available_pptx_variants": _list_catalog_pptx_variants(cat_entry),
         "formats": fmt_reports,
         "any_real_template_ready": any(v.get("ready") for v in fmt_reports.values()),
         "requires_user_template": any(v.get("requires_user_template") for v in fmt_reports.values()),
@@ -1350,6 +1498,7 @@ def main() -> int:
     )
     parser.add_argument("--school", help="University name, short code, or alias (e.g. 北航, 武汉大学, NJU, 复旦)")
     parser.add_argument("--format", dest="formats", default="html,pptx,latex", help="Comma-separated formats: html,pptx,latex")
+    parser.add_argument("--variant", default=None, help="Optional PPTX template style variant id/alias (e.g. campus_photo)")
     parser.add_argument("--auto-fetch", action="store_true", help="Automatically download and register discovered templates")
     parser.add_argument("--no-github-search", action="store_true", help="Only check local cache and catalog.json")
     parser.add_argument("--list-catalog", action="store_true", help="List all universities in catalog.json")
@@ -1371,6 +1520,7 @@ def main() -> int:
         formats=fmts,
         auto_fetch=args.auto_fetch,
         search_github=not args.no_github_search,
+        variant=args.variant,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res["any_real_template_ready"] else 1

@@ -68,9 +68,10 @@ uv run "<SKILL_DIR>/scripts/discover_template.py" \
   --school "<大学名称>" \
   --format "<pptx|html|latex>" \
   --auto-fetch
+# Optional: when a school has multiple PPTX styles (check available_pptx_variants in JSON output), pass --variant <id_or_alias>
 ```
 
-- If `formats.<fmt>.ready == true`: proceed directly!
+- If `formats.<fmt>.ready == true`: proceed directly! (When `available_pptx_variants` has >1 style — e.g. 复旦大学默认蓝白通栏版 vs `--variant campus_photo` 校园实景大图版 — honor any style preference the user mentions via `--variant`.)
 - If `requires_user_template == true` (e.g. `source == "intranet_only"` or not found publicly): **stop before building** and ask the user concisely using `formats.<fmt>.user_prompt` to send/upload their school's official `.pptx` (or `.sty`) template once (also listing any `available_catalog_formats` that ARE ready immediately). Once the user sends their template file, pass `--save-school` in Step 4 so it is permanently cached in `~/.cache/uni-slides/` and they never have to upload it again!
 
 ### Step 2.5 (Optional): Extract Real Figures, Tables & Structure From a Local Paper / Thesis / Report
@@ -99,7 +100,7 @@ uv run "<SKILL_DIR>/scripts/validate_ir.py" work/deck.ir.json
 ### Step 4: Build Presentation Directly on the School's Real Template
 
 ```bash
-# Built-in OR any catalog/GitHub university (auto-fetches real template if not cached):
+# Built-in OR any catalog/GitHub university (auto-fetches real template if not cached; optional --variant for multi-style schools):
 uv run "<SKILL_DIR>/scripts/build_deck.py" \
   --ir work/deck.ir.json \
   --school "<大学名称>" \

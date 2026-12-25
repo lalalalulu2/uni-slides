@@ -57,6 +57,7 @@ def build_deck(
     out_dir: Path,
     formats: list[str],
     school: str | None = None,
+    variant: str | None = None,
     theme_json: Path | None = None,
     pptx_template: Path | None = None,
     beamer_template: Path | None = None,
@@ -161,17 +162,21 @@ def build_deck(
             except ValueError:
                 pass
     else:
+        resolved_variant_id: str | None = variant
         if auto_fetch and effective_school != "generic-academic":
             discovery_report = ensure_school_templates(
                 school_query=effective_school,
                 formats=formats,
                 auto_fetch=True,
                 search_github=True,
+                variant=variant,
             )
             effective_school = discovery_report["school_id"]
+            resolved_variant_id = discovery_report.get("selected_variant")
         theme = load_theme(
             school=effective_school,
             logo_override=str(logo) if logo else None,
+            pptx_variant=resolved_variant_id,
         )
 
     if school_name:
@@ -203,6 +208,7 @@ def build_deck(
             "name_en": theme["name_en"],
             "primary_color": theme["colors"]["primary"],
             "accent_color": theme["colors"]["accent"],
+            "pptx_variant": (theme.get("pptx") or {}).get("active_variant") or "default",
         },
         "validation_warnings": warnings,
         "template_discovery": discovery_report,
@@ -221,6 +227,7 @@ def main() -> int:
     parser.add_argument("--list-schools", action="store_true", help="List built-in universities and exit")
     parser.add_argument("--ir", type=Path, help="Path to validated deck.ir.json")
     parser.add_argument("--school", help="Built-in university id/name/alias (e.g. thu, 清华, sjtu, zju, pku, fdu)")
+    parser.add_argument("--variant", default=None, help="Optional PPTX template style variant id/alias when a school offers multiple styles (e.g. campus_photo)")
     parser.add_argument("--theme-json", type=Path, help="Custom university theme.json path")
     parser.add_argument("--template", type=Path, help="User-provided university .pptx template (BYOT)")
     parser.add_argument("--beamer-template", type=Path, help="User-provided university Beamer .sty/.tex template (BYOT)")
@@ -254,6 +261,7 @@ def main() -> int:
         out_dir=args.out,
         formats=formats,
         school=args.school,
+        variant=args.variant,
         theme_json=args.theme_json,
         pptx_template=args.template,
         beamer_template=args.beamer_template,

@@ -1763,10 +1763,34 @@ def _is_decorative_text_shape(sh: Any, sw_in: float, sh_in: float, txt: str, w_i
 
 
 def _is_vertical_brand_label(sh: Any) -> bool:
-    """Detect vertical sidebar school labels like PKU's narrow 'Peking University' box."""
-    w = sh.width / 914400.0
-    h = sh.height / 914400.0
-    return w < 0.95 and h > 2.4
+    """Detect vertical sidebar school labels like PKU/FDU's narrow vertical university tab."""
+    w = (sh.width or 0) / 914400.0
+    h = (sh.height or 0) / 914400.0
+    if w < 0.95 and h > 2.4:
+        return True
+    if w < 0.45 and h > 1.25:
+        txt = sh.text_frame.text.strip().lower() if sh.has_text_frame else ""
+        if any(k in txt for k in ("university", "college", "institute", "大学", "学院")):
+            return True
+    return False
+
+
+def _is_brand_logo_caption(txt: str, by: float, bh: float, h_in: float) -> bool:
+    """Protect small university-name captions embedded inside top/bottom header logo groups
+    (e.g. 'FUDAN UNIVERSITY' under the calligraphy wordmark) from being overwritten as subtitles."""
+    sy = h_in / 7.5
+    t = txt.strip()
+    low = t.lower()
+    if len(t) > 48:
+        return False
+    in_header_or_footer = (by < 1.55 * sy) or (by > h_in - 1.15 * sy)
+    if not in_header_or_footer or bh > 0.55 * sy:
+        return False
+    if re.search(r"\b(university|institute\s+of|college\s+of)\b", low) and not any(
+        k in low for k in ("title", "subtitle", "template", "report", "defense", "thesis", "name", "department")
+    ):
+        return True
+    return False
 
 
 def _is_slide_number_shape(sh: Any) -> bool:
@@ -1868,7 +1892,7 @@ def _fill_cloned_cover(
             continue
         if _is_off_canvas(bx, by, bw, bh, w_in, h_in, sh.name):
             continue
-        if _is_vertical_brand_label(sh) or "designed by" in txt.lower():
+        if _is_vertical_brand_label(sh) or _is_brand_logo_caption(txt, by, bh, h_in) or "designed by" in txt.lower():
             continue
         if _is_slide_number_shape(sh):
             _replace_text_preserve_style(sh, "1")
@@ -1927,7 +1951,15 @@ def _fill_cloned_cover(
             continue
         if "汇报人" in txt or "答辩人" in txt:
             lbl = "答辩人" if "答辩人" in txt else "汇报人"
-            _replace_text_preserve_style(sh, f"{lbl}：{author}" if author else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5)
+            is_pill = bh < 0.55 * sy
+            _replace_text_preserve_style(
+                sh,
+                f"{lbl}：{author}" if author else "",
+                fit_width_pt=box_w_pt * (0.76 if is_pill else 1.0),
+                fit_height_pt=box_h_pt,
+                min_sz_pt=9.0 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
+            )
             author_done = True
             continue
         # English multi-line presenter/date/department cover boxes (e.g. CUHK `Names\nOctober 30, 2024\nDepartment...`, PolyU `Name   Student ID`)
@@ -1947,24 +1979,29 @@ def _fill_cloned_cover(
             _replace_text_preserve_style(sh, date, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5)
             date_done = True
             continue
-        # Check 指导教师/导师 BEFORE generic `xxx` catch-all so `指导教师：xxx` (e.g. WHU) maps cleanly!
-        if "指导教师" in txt or "导师" in txt:
+        # Check 指导教师/指导老师/导师 BEFORE generic `xxx` catch-all so `指导教师：xxx` / `指导老师：xxx` maps cleanly!
+        if any(k in txt for k in ("指导教师", "指导老师", "导师")):
+            adv_lbl = "指导老师" if "指导老师" in txt else ("指导教师" if "指导教师" in txt else "导师")
+            is_pill = bh < 0.55 * sy
             _replace_text_preserve_style(
                 sh,
-                f"指导教师：{advisor}" if advisor else affiliation,
-                fit_width_pt=box_w_pt,
+                f"{adv_lbl}：{advisor}" if advisor else affiliation,
+                fit_width_pt=box_w_pt * (0.76 if is_pill else 1.0),
                 fit_height_pt=box_h_pt,
-                min_sz_pt=10.5,
+                min_sz_pt=9.0 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
             )
             advisor_done = True
             continue
         if (("年" in txt and "月" in txt) or "时间" in txt or "日期" in txt or re.search(r"202[0-9xX]", txt)) and len(txt) < 30 and not any(k in txt for k in ("主题", "标题", "论文", "设计", "研究")):
+            is_pill = bh < 0.55 * sy
             _replace_text_preserve_style(
                 sh,
                 f"时间：{date}" if "时间" in txt else (f"日期：{date}" if "日期" in txt else date),
-                fit_width_pt=box_w_pt,
+                fit_width_pt=box_w_pt * (0.76 if is_pill else 1.0),
                 fit_height_pt=box_h_pt,
-                min_sz_pt=10.5,
+                min_sz_pt=9.0 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
             )
             date_done = True
             continue
@@ -2092,13 +2129,13 @@ def _fill_cloned_toc(
             obstacle_boxes.append((sh, (bx, by, bw, bh)))
         if compact in ("目录", "contents", "outline", "content", "context") or re.fullmatch(r"0?[1-9]", compact):
             continue
-        if _is_slide_number_shape(sh) or _is_vertical_brand_label(sh):
+        if _is_slide_number_shape(sh) or _is_vertical_brand_label(sh) or _is_brand_logo_caption(t, by, bh, h_in):
             continue
         if _is_decorative_text_shape(sh, bw, bh, t, w_in, h_in):
             if _safe_shape_type(sh) == MSO_SHAPE_TYPE.AUTO_SHAPE and len(compact) == 1 and compact.isalpha():
                 _replace_text_preserve_style(sh, "")
             continue
-        if any(k in t for k in ("点击此处添加", "单击此处添加", "click to add", "在此输入", "输入文本", "lorem ipsum")):
+        if any(k in t for k in ("点击此处添加", "单击此处添加", "click to add", "在此输入", "输入文本", "lorem ipsum", "这里是正文", "此处添加", "请在此输入", "输入相关内容")):
             desc_entries.append((sh, (bx, by, bw, bh), cur_sx, cur_sy))
         else:
             item_entries.append((sh, (bx, by, bw, bh), cur_sx, cur_sy))
@@ -2260,7 +2297,7 @@ def _fill_cloned_section(
         if not sh.has_text_frame:
             continue
         txt = sh.text_frame.text.strip()
-        if not txt or _is_off_canvas(bx, by, bw, bh, w_in, h_in, sh.name) or _is_vertical_brand_label(sh) or _is_slide_number_shape(sh):
+        if not txt or _is_off_canvas(bx, by, bw, bh, w_in, h_in, sh.name) or _is_vertical_brand_label(sh) or _is_brand_logo_caption(txt, by, bh, h_in) or _is_slide_number_shape(sh):
             continue
         compact = re.sub(r"\s+", "", txt)
         if _is_decorative_text_shape(sh, bw, bh, txt, w_in, h_in):
@@ -2287,6 +2324,14 @@ def _fill_cloned_section(
     is_centered = abs(center_x - w_in / 2.0) < 2.2 * sx
 
     new_l, new_w, new_h = bx, bw, bh
+    # Clamp overly-wide section title boxes inside the slide canvas (e.g. FDU Slide 3: left=4.97, width=9.06)
+    if (bx + bw) > (w_in - 0.25 * sx) and bx < (w_in - 1.5 * sx):
+        new_w = max(2.0 * sx, (w_in - 0.35 * sx) - bx)
+        try:
+            sh.width = Inches(new_w)
+            bw = new_w
+        except Exception:
+            pass
     is_ribbon_title = bh < 0.85 * sy and bx > w_in * 0.55
     if bw < 6.0 * sx and len(title) > 5:
         if is_centered:
@@ -2376,7 +2421,7 @@ def _fill_cloned_closing(
 
     for sh, (bx, by, bw, bh) in all_t:
         txt = sh.text_frame.text.strip()
-        if _is_vertical_brand_label(sh) or "designed by" in txt.lower():
+        if _is_vertical_brand_label(sh) or _is_brand_logo_caption(txt, by, bh, h_in) or "designed by" in txt.lower():
             continue
         if _is_slide_number_shape(sh):
             _replace_text_preserve_style(sh, str(total))
@@ -2418,22 +2463,35 @@ def _fill_cloned_closing(
                 _replace_text_preserve_style(sh, "")
         elif "汇报人" in txt or "答辩人" in txt:
             lbl = "答辩人" if "答辩人" in txt else "汇报人"
-            _replace_text_preserve_style(sh, f"{lbl}：{author}" if author else "", fit_width_pt=w_pt, fit_height_pt=h_pt, min_sz_pt=10.5)
-        elif "指导教师" in txt or "导师" in txt:
+            is_pill = bh < 0.55 * sy
             _replace_text_preserve_style(
                 sh,
-                f"指导教师：{advisor}" if advisor else c_right,
-                fit_width_pt=w_pt,
+                f"{lbl}：{author}" if author else "",
+                fit_width_pt=w_pt * (0.76 if is_pill else 1.0),
                 fit_height_pt=h_pt,
-                min_sz_pt=10.5,
+                min_sz_pt=9.0 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
+            )
+        elif any(k in txt for k in ("指导教师", "指导老师", "导师")):
+            adv_lbl = "指导老师" if "指导老师" in txt else ("指导教师" if "指导教师" in txt else "导师")
+            is_pill = bh < 0.55 * sy
+            _replace_text_preserve_style(
+                sh,
+                f"{adv_lbl}：{advisor}" if advisor else c_right,
+                fit_width_pt=w_pt * (0.76 if is_pill else 1.0),
+                fit_height_pt=h_pt,
+                min_sz_pt=9.0 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
             )
         elif "时间" in txt or "日期" in txt or ("年" in txt and "月" in txt) or re.fullmatch(r"20[12]\d", txt):
+            is_pill = bh < 0.55 * sy
             _replace_text_preserve_style(
                 sh,
                 f"时间：{date}" if "时间" in txt else (f"日期：{date}" if "日期" in txt else (date[:4] if re.fullmatch(r"20[12]\d", txt) and date else c_right)),
-                fit_width_pt=w_pt,
+                fit_width_pt=w_pt * (0.76 if is_pill else 1.0),
                 fit_height_pt=h_pt,
-                min_sz_pt=10.5,
+                min_sz_pt=9.0 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
             )
         elif re.search(r"xxx|姓名|作者|学号|your\s+name", txt, re.IGNORECASE):
             info = "  ·  ".join(p for p in [author, c_right] if p)

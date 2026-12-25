@@ -401,10 +401,39 @@
       "pptx_availability": "public",
       "sources": {
         "pptx": {
-          "repo": "JinnyWong/FudanPPT",
-          "branch": "main",
-          "raw_file": "Series2/复旦大学PPT模板4.pptx"
+          "variant_id": "blue_formal",
+          "label": "复旦蓝白通栏答辩版（28页）",
+          "aliases": [
+            "蓝白",
+            "通栏",
+            "通用答辩",
+            "blue",
+            "formal",
+            "default"
+          ],
+          "url": "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/fdu_blue_defense.pptx"
         },
+        "pptx_variants": [
+          {
+            "id": "campus_photo",
+            "label": "校园实景大图版",
+            "aliases": [
+              "校园",
+              "实景",
+              "大图",
+              "校园大图",
+              "光华楼",
+              "简约",
+              "campus",
+              "photo",
+              "classic",
+              "fudanppt"
+            ],
+            "repo": "JinnyWong/FudanPPT",
+            "branch": "main",
+            "raw_file": "Series2/复旦大学PPT模板4.pptx"
+          }
+        ],
         "marp": {
           "repo": "openFudan/Marp-Theme-FDU",
           "css_file": "themes/FDUBlue.css",

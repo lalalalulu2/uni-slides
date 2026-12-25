@@ -15,16 +15,26 @@ OUT_PATH = REPO_ROOT / "docs" / "UNIVERSITIES.md"
 
 
 def _fmt_pptx(u: dict) -> str:
-    spec = (u.get("sources") or {}).get("pptx")
+    sources = u.get("sources") or {}
+    spec = sources.get("pptx")
     if not spec:
         return "需首次发模板 (`--save-school`)"
     if spec.get("repo"):
         repo = spec["repo"]
-        return f"✅ [`{repo}`](https://github.com/{repo})"
-    url = spec.get("url", "")
-    host = url.split("/")[2] if "://" in url else url
-    tag = "官网直链" if any(d in host for d in (".edu.cn", ".edu.hk", ".edu.mo")) else "公开直链"
-    return f"✅ [{tag} (`{host}`)]({url})"
+        base = f"✅ [`{repo}`](https://github.com/{repo})"
+    else:
+        url = spec.get("url", "")
+        host = url.split("/")[2] if "://" in url else url
+        if "releases/download/template-assets/" in url and spec.get("label"):
+            base = f"✅ [{spec['label']}]({url})"
+        else:
+            tag = "官网直链" if any(d in host for d in (".edu.cn", ".edu.hk", ".edu.mo")) else "公开直链"
+            base = f"✅ [{tag} (`{host}`)]({url})"
+    variants = sources.get("pptx_variants") or []
+    if variants:
+        v_labels = " / ".join(f"`--variant {v['id']}` ({v.get('label', v['id'])})" for v in variants)
+        base += f"；另含可选：{v_labels}"
+    return base
 
 
 def _fmt_html(u: dict) -> str:

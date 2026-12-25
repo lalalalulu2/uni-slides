@@ -38,12 +38,14 @@
     "template_path": "upstream/pptx/template.pptx",
     "template_kind": "clone_slides",
     "aspect_ratio": "16:9",
+    "catalog_source_id": "url:https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/fdu_blue_defense.pptx",
     "prototype_slides": {
       "cover": 0,
       "toc": 1,
       "section": 2,
-      "content": 3,
-      "closing": 14
+      "content": 12,
+      "two_column": 12,
+      "closing": 27
     },
     "layout_map": {}
   },
