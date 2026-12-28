@@ -9,7 +9,8 @@
 [![Public Templates](https://img.shields.io/badge/公开直用-114%2F152%20所高校-00693E.svg)](./docs/UNIVERSITIES.md)
 [![114-School Audited](https://img.shields.io/badge/114%20校压测-0%20崩溃%20·%20自动防重叠-0A7E8C.svg)](#audit-quality)
 [![Formats](https://img.shields.io/badge/格式-PPTX%20%C2%B7%20HTML%20%C2%B7%20LaTeX-1B4F9C.svg)](#quickstart)
-[![Skill Size](https://img.shields.io/badge/Skill%20体积-~570%20KB-E67E22.svg)](#architecture)
+[![Skill Size](https://img.shields.io/badge/Skill%20体积-~585%20KB-E67E22.svg)](#architecture)
+[![LINUX DO](https://img.shields.io/badge/LINUX%20DO-社区认可-1E88E5.svg)](https://linux.do/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 兼容 **Claude Code · Antigravity · Codex · Cursor** 的开源跨平台 AI Agent Skill
@@ -204,6 +205,12 @@ uv run pytest -v
 - **会提 PR？** 只需在 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 中加 1 条 JSON 索引（无需上传任何二进制文件），GitHub Actions 会自动验活，详见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
 如果这个项目帮你的答辩/汇报省下了几个小时熬夜调格式的时间，欢迎顺手点一个 ⭐ **Star**！
+
+---
+
+## 🌐 社区认可与友情链接
+
+本项目认可并支持 [**LINUX DO 社区**](https://linux.do/)（真诚、友善、团结、专业的开发者技术社区）的开源分享精神，感谢社区为开源项目提供交流与展示平台。欢迎各位佬友前往 [LINUX DO](https://linux.do/) 或本仓库 Issues 交流使用体验、提交本校模板与改进建议！
 
 ---
 
