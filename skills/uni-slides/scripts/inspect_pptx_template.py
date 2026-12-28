@@ -119,8 +119,14 @@ def _collect_dominant_shape_colors(prs: Presentation) -> list[str]:
     for master in prs.slide_masters:
         scan_shapes(master.shapes)
         for layout in master.slide_layouts:
+            ltxt = _collect_slide_all_text(layout.shapes).lower()
+            if any(k in ltxt for k in ("presentationgo", "slidescarnival", "slidesgo")):
+                continue
             scan_shapes(layout.shapes)
     for slide in list(prs.slides)[:5]:
+        stxt = _collect_slide_all_text(slide.shapes).lower()
+        if any(k in stxt for k in ("presentationgo", "slidescarnival", "slidesgo")):
+            continue
         scan_shapes(slide.shapes)
 
     return [c for c, _ in counter.most_common(6)]

@@ -1120,13 +1120,14 @@ def test_builtin_workplace_presets_routing_and_dark_theme_rendering(tmp_path: Pa
     for query, expected_variant in [
         ("通用商务", None),
         ("workplace", None),
+        ("城市蓝", None),
         ("商务蓝", None),
-        ("极简白", "minimal_cn"),
-        ("瑞士红白", "swiss_red"),
-        ("墨绿雅致", "forest_green"),
-        ("暖纸编辑", "paper_editorial"),
-        ("深蓝科技", "blueprint_tech"),
-        ("深色发布", "aurora_dark"),
+        ("玻璃幕墙", "glass_tower"),
+        ("黑金天际线", "executive_gold"),
+        ("深蓝流线", "corporate_wave"),
+        ("青灰几何", "teal_modern"),
+        ("金融蓝金", "finance_navy"),
+        ("经典红灰", "red_gray_biz"),
     ]:
         entry, implicit_v = find_catalog_entry_with_variant(query)
         assert entry is not None and entry["id"] == "workplace", f"{query} did not resolve to workplace"

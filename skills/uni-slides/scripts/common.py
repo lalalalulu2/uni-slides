@@ -308,6 +308,9 @@ def load_theme(
                 if vk in v_cfg and v_cfg[vk] is not None:
                     pptx_cfg[vk] = v_cfg[vk]
             pptx_cfg["active_variant"] = pptx_variant
+            if isinstance(v_cfg.get("colors"), dict) and v_cfg["colors"].get("primary"):
+                v_derived = derive_palette_from_primary(v_cfg["colors"]["primary"], v_cfg["colors"].get("accent"))
+                theme["colors"] = {**theme.get("colors", {}), **v_derived, **v_cfg["colors"]}
             theme["pptx"] = pptx_cfg
     pptx_cfg.setdefault("aspect_ratio", "16:9")
     pptx_cfg.setdefault("template_kind", "master_layouts" if pptx_cfg.get("template_path") else "archetype_chrome")

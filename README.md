@@ -6,7 +6,7 @@
 
 [![CI & Catalog Health](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml/badge.svg)](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml)
 [![985 Coverage](https://img.shields.io/badge/985%20覆盖-37%2F39%20(94.9%25)-660874.svg)](./docs/UNIVERSITIES.md)
-[![Public Templates](https://img.shields.io/badge/公开直用-114%20高校%20%2B%207%20职场开源模板-00693E.svg)](./docs/UNIVERSITIES.md)
+[![Public Templates](https://img.shields.io/badge/公开直用-114%20高校%20%2B%207%20套商务模板-00693E.svg)](./docs/UNIVERSITIES.md)
 [![114-School Audited](https://img.shields.io/badge/114%20校压测-0%20崩溃%20·%20自动防重叠-0A7E8C.svg)](#audit-quality)
 [![Formats](https://img.shields.io/badge/格式-PPTX%20%C2%B7%20HTML%20%C2%B7%20LaTeX-1B4F9C.svg)](#quickstart)
 [![Skill Size](https://img.shields.io/badge/Skill%20体积-~645%20KB-E67E22.svg)](#architecture)
@@ -57,9 +57,9 @@ npx skills add lalalalulu2/uni-slides
 
 ![6 所核心高校真实模板公式与内页效果](./docs/assets/showcase_inner.png)
 
-**工作单位开箱即用：7 套内置真实开源可商用职场模板**（CC0-1.0 / MIT 协议、零水印、自动适配浅色与深色暗黑图表/表格，零几何警告）：
+**工作单位开箱即用：7 套内置真人设计师 16:9 商务 `.potx` 模板**（直连 [PresentationGO](https://www.presentationgo.com/) 按需拉取、免费可商用、零 AI 味渐变球、7/7 零几何警告）：
 
-![7 套内置开源可商用职场模板真实渲染效果](./docs/assets/showcase_workplace.png)
+![7 套内置真人设计师商务模板真实渲染效果](./docs/assets/showcase_workplace.png)
 
 <a id="audit-quality"></a>
 > **🔬 114 所公开 `.pptx` 全量真实压测背书（`v0.4.0`）**：
@@ -112,8 +112,8 @@ cd uni-slides
   > “把这份 Markdown 笔记做成 **武汉大学** 的 **HTML** 演示文稿，保留所有 LaTeX 公式，方便我离线用浏览器直接放。”
 - 📐 **学术研讨 / 顶会报告（`LaTeX Beamer`）**
   > “基于这份实验记录做一份 **清华大学** 的 **LaTeX Beamer** 汇报，打包成能直接上传 Overleaf 编译的压缩包。”
-- 🏢 **工作单位 / 企业 / 政企部门汇报（开箱即用 7 套开源商用模板 + 支持上传单位模板永久记住）**
-  - **手头没模板直接用内置 7 套**：> “帮我把这份 `./q4_review.docx` 用内置的 **极简白**（或 **商务蓝 / 瑞士红白 / 墨绿雅致 / 暖纸编辑 / 深蓝工程 / 深色发布**）模板做成 **PPTX** 季度工作汇报，主讲人张明远，所属部门基础架构部。”
+- 🏢 **工作单位 / 企业 / 政企部门汇报（开箱即用 7 套真人设计商务模板 + 支持上传单位模板永久记住）**
+  - **手头没模板直接用内置 7 套**：> “帮我把这份 `./q4_review.docx` 用内置的 **城市蓝**（或 **现代玻璃幕墙 / 黑金天际线 / 深蓝流线 / 青灰几何 / 金融蓝金 / 经典红灰**）模板做成 **PPTX** 季度工作汇报，主讲人张明远，所属部门基础架构部。”
   - **用自己公司的真实模板**：> “把这份公司模板存为 **星辰科技** 的 **年终总结** 模板（同一单位支持按用途保存多套如 `周报版` / `年终总结` / `对外方案`），以后只需报单位名即可直接生成无 AI 味的 PPTX 与离线 HTML！”
 - 🔒 **如果你的学校只在校园内网发模板**
   > 直接说校名即可，Agent 不会瞎造假模板，而是提示你把本校 `.pptx` 发它一次——发完自动永久缓存到本地，以后只报校名就能直接出 **PPTX + HTML** 两种格式！
@@ -147,19 +147,19 @@ cd uni-slides
 
 ---
 
-## 🏢 工作单位内置 7 套免费可商用开源模板（CC0-1.0 / MIT · 零水印）
+## 🏢 工作单位内置 7 套真人设计师 16:9 商务模板（PresentationGO · 免费可商用）
 
-手头暂时没有本单位 `.pptx` 模板的职场用户，直接报风格名或 `--org workplace --variant <风格>` 即可按需拉取缓存（Skill 体积依然零膨胀），**全部支持商业与工作汇报使用**，且同样支持一键输出 **PPTX + 离线 HTML**：
+手头暂时没有本单位 `.pptx` 模板的职场用户，直接报风格名或 `--org workplace --variant <风格>` 即可直接从 [PresentationGO](https://www.presentationgo.com/) 官方地址按需拉取缓存（不二次打包、Skill 体积零膨胀），**全部为真实人类设计师制作的 16:9 原生 PowerPoint `.potx` 母版，彻底告别 AI 渐变球/霓虹线框味**，支持一键输出 **PPTX + 离线 HTML**：
 
-| 风格名称 | 调用参数（任选其一） | 推荐职场场景 | 视觉特征 | 开源协议与真实来源 |
+| 风格名称 | 调用参数（任选其一） | 推荐职场场景 | 视觉特征 | 真实来源 |
 | --- | --- | --- | --- | --- |
-| **商务蓝**（默认） | `--org workplace` / `--org 商务蓝` | 日常工作汇报、周月报、季度总结 | 纯白内页 + 商务深蓝几何色块 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Fjord) |
-| **极简白** | `--org 极简白` / `--variant minimal_cn` | 高管述职、咨询复盘、方案汇报 | 12 页中文原生极简白 + 墨绿深灰 | MIT (`sky-awe/minimal-elegant-ppt-skill`) |
-| **瑞士红白** | `--org 瑞士红白` / `--variant swiss_red` | 年度述职、战略规划、正式/国企汇报 | 国际瑞士网格 + 醒目正红章节页 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Swiss) |
-| **墨绿雅致** | `--org 墨绿雅致` / `--variant forest_green` | 金融/研究/咨询/医疗/ESG 报告 | 深墨绿金线封面 + 暖米白内页 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Forest) |
-| **暖纸编辑** | `--org 暖纸编辑` / `--variant paper_editorial` | 项目复盘、用户研究、内部培训分享 | 柔和纸感米白底 + 陶土红点缀 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Paper) |
-| **深蓝工程** | `--org 深蓝科技` / `--variant blueprint_tech` | 技术架构评审、研发方案、工程制造 | 深蓝工程蓝图网格 + 自动暗黑图表/表格 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Blueprint) |
-| **深色发布** | `--org 深色发布` / `--variant aurora_dark` | 产品推介（Pitch）、对外路演、发布会 | 暗夜极光大屏投影 + 自动暗黑图表/表格 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Aurora) |
+| **城市蓝天际线**（默认） | `--org workplace` / `--org 城市蓝` | 日常工作汇报、周月报、季度总结 | 实景商务区楼宇 + 纯白高可读正文区 | [Blue Business District](https://www.presentationgo.com/presentation/blue-business-district-corporate-skyline-template/) |
+| **现代玻璃幕墙** | `--org 玻璃幕墙` / `--variant glass_tower` | 大厂汇报、科技/研发项目评审 | 左侧斜切现代玻璃幕墙 + 右侧纯净白底 | [Corporate Glass Skyline](https://www.presentationgo.com/presentation/corporate-glass-skyline-presentation-template/) |
+| **黑金天际线** | `--org 黑金天际线` / `--variant executive_gold` | 高管述职、年度总结、战略规划 | 纯白正文 + 典雅黑金城市剪影边饰 | [Executive Skyline](https://www.presentationgo.com/presentation/executive-skyline-presentation-template/) |
+| **深蓝商务流线** | `--org 深蓝流线` / `--variant corporate_wave` | 部门汇报、解决方案、常规企业演示 | 经典企业深蓝流线边饰 + 纯净阅读区 | [Blue Wave Corporate](https://www.presentationgo.com/presentation/blue-wave-corporate-powerpoint-template/) |
+| **青灰几何商务** | `--org 青灰几何` / `--variant teal_modern` | 咨询复盘、产品方案、内部培训分享 | 建筑感青灰几何折角 + 简洁现代排版 | [Teal Geometry](https://www.presentationgo.com/presentation/teal-geometry-presentation-template/) |
+| **金融蓝金** | `--org 金融蓝金` / `--variant finance_navy` | 经营分析、财务汇报、投研/商业计划 | 香槟金与金融深蓝波浪 + 暖米白内页 | [Global Finance](https://www.presentationgo.com/presentation/global-finance-powerpoint-google-slides-template/) |
+| **经典红灰商务** | `--org 经典红灰` / `--variant red_gray_biz` | 正式年度汇报、国企/机关/管理层评审 | 沉稳炭灰 + 经典正红侧栏，零多余装饰 | [Modern Business 16:9](https://www.presentationgo.com/presentation/modern-business-template-powerpoint-google-slides/) |
 
 > 有公司/部门专属 `.pptx` 模板时，直接发给 Agent 一次并加上 `--save-org`（配合 `--variant` 支持一单位存多套），后续只报单位名即可永久复用本单位真实母版！
 
@@ -184,13 +184,13 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --out ./fdu_thesis_defense
 # 可选切换同校其他风格（如复旦校园实景大图版）：追加 --variant campus_photo
 
-# 2. 工作单位开箱即用内置 7 套开源商用模板（无需自备模板，直接报风格名或 --org workplace --variant）
+# 2. 工作单位开箱即用内置 7 套真人设计师商务模板（无需自备模板，直接报风格名或 --org workplace --variant）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/work_report.ir.json \
-  --org "极简白" \
+  --org "经典红灰" \
   --formats pptx,html \
-  --out ./workplace_minimal_report
-# 也支持 --org workplace --variant 商务蓝 / 瑞士红白 / 墨绿雅致 / 暖纸编辑 / 深蓝科技 / 深色发布
+  --out ./workplace_red_gray_report
+# 也支持 --org workplace --variant 城市蓝 / 玻璃幕墙 / 黑金天际线 / 深蓝流线 / 青灰几何 / 金融蓝金 / 经典红灰
 
 # 3. 工作单位 / 企业 / 内网高校：导入一次真实 .pptx 并永久记住（支持同一单位按 --variant 存多套用途模板，同时自动解锁 PPTX + HTML）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
@@ -250,4 +250,4 @@ uv run pytest -v
 
 ---
 
-<sub>**版权与合规说明**：本仓库代码遵循 [MIT License](./LICENSE)。各高校官方校徽、校名标准字与专有视觉识别资产版权归属对应高校所有，高校开源模板遵循各自原仓库许可协议，仅限教学科研与非商业学术汇报使用；内置 7 套通用职场模板来源于 [MadsDyrmann/Libreoffice_templates](https://github.com/MadsDyrmann/Libreoffice_templates)（CC0-1.0 公共领域）与 [sky-awe/minimal-elegant-ppt-skill](https://github.com/sky-awe/minimal-elegant-ppt-skill)（MIT 协议），无第三方水印，可自由用于日常工作汇报与商业演示。</sub>
+<sub>**版权与合规说明**：本仓库代码遵循 [MIT License](./LICENSE)。各高校官方校徽、校名标准字与专有视觉识别资产版权归属对应高校所有，高校开源模板遵循各自原仓库许可协议，仅限教学科研与非商业学术汇报使用；内置 7 套通用商务模板直接索引自 [PresentationGO](https://www.presentationgo.com/) 官方下载链接（不二次分发原文件），按其官方条款可免费用于个人、教育与商业演示（使用时请按 PresentationGO 条款保留来源署名或链接）。</sub>

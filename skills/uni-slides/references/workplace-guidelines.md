@@ -9,15 +9,15 @@ Use these principles whenever `meta.scenario` is `work_report`, `project_review`
   - Single default template: `--org "星辰科技" --template ./corp.pptx --save-org`
   - Multiple scenario templates for the SAME workplace: add `--variant <用途>` (e.g. `--variant 周报版`, `--variant 年终总结`, `--variant 对外方案`). Each variant is stored in an isolated cache slot and immediately unlocks offline HTML export too.
   - On subsequent runs, the user only needs to mention the organization name (and optional style name)—no re-uploading required.
-- **Option B — 7 Built-in Open-Source Commercial-Safe Workplace Presets (`--org workplace`, CC0-1.0 / MIT, zero watermarks)**:
-  - Use whenever the user doesn't have a company `.pptx` on hand (or asks for a clean generic business style). Can be invoked via `--org workplace --variant <style>` OR directly via `--org <style>` (e.g. `--org 极简白`, `--org 瑞士红白`, `--org 深蓝科技`):
-    - `corporate_blue` / `商务蓝` (default, CC0-1.0 Fjord) — daily work reports, weekly/monthly updates, quarterly reviews
-    - `minimal_cn` / `极简白` (MIT `sky-awe/minimal-elegant-ppt-skill`) — executive briefings, consulting reviews, clean Chinese editorial decks
-    - `swiss_red` / `瑞士红白` (CC0-1.0 Swiss) — formal annual reviews, strategic planning, SOE/gov-adjacent formal decks
-    - `forest_green` / `墨绿雅致` (CC0-1.0 Forest) — finance, research, advisory, healthcare/ESG reports
-    - `paper_editorial` / `暖纸编辑` (CC0-1.0 Paper) — project retrospectives, user research, internal training
-    - `blueprint_tech` / `深蓝工程` (CC0-1.0 Blueprint, dark-mode) — architecture reviews, R&D proposals, engineering briefings
-    - `aurora_dark` / `深色发布` (CC0-1.0 Aurora, dark-mode) — product pitches, roadshows, keynote launches
+- **Option B — 7 Built-in Human-Designed Corporate Presets (`--org workplace`, direct from [PresentationGO](https://www.presentationgo.com/), free for commercial use with attribution)**:
+  - Use whenever the user doesn't have a company `.pptx` on hand (or asks for a clean generic business style). Can be invoked via `--org workplace --variant <style>` OR directly via `--org <style>` (e.g. `--org 城市蓝`, `--org 现代玻璃幕墙`, `--org 经典红灰`):
+    - `skyline_blue` / `城市蓝` (default, Blue Business District Corporate Skyline) — daily work reports, weekly/monthly updates, quarterly reviews
+    - `glass_tower` / `现代玻璃幕墙` (Corporate Glass Skyline) — big-tech, engineering & consulting reviews
+    - `executive_gold` / `黑金天际线` (Executive Skyline) — executive briefings, annual reviews, strategy decks
+    - `corporate_wave` / `深蓝商务流线` (Blue Wave Corporate) — department reports & enterprise proposals
+    - `teal_modern` / `青灰几何商务` (Teal Geometry) — project retrospectives, consulting & internal training
+    - `finance_navy` / `金融蓝金` (Global Finance) — financial analysis, management reports & business plans
+    - `red_gray_biz` / `经典红灰商务` (Modern Business Widescreen) — formal annual reviews, board & SOE/gov-adjacent decks
 
 ## 2. Executive & Workplace Storytelling Rules
 

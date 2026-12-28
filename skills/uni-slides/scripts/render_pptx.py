@@ -1171,6 +1171,35 @@ def _render_slide_master_layout(
             except Exception:
                 pass
 
+    def _clamp_title_ph_in_slide(tph: Any) -> None:
+        """Clamp master Title placeholders authored past slide edges (e.g. SHZU Title 1 at x=9.3,
+        or PresentationGO closing Title at y=-0.22)."""
+        if tph is None:
+            return
+        tl = (tph.left or 0) / 914400.0
+        tt = (tph.top or 0) / 914400.0
+        tw = (tph.width or 0) / 914400.0
+        if tt < 0.15 * sy:
+            try:
+                tph.top = Inches(0.22 * sy)
+            except Exception:
+                pass
+        if tl + tw > w_in - 0.15 * sx:
+            if tl > w_in * 0.55:
+                # Shift left so title has readable room inside slide (e.g. SHZU Title 1 at x=9.30!)
+                new_w = min(tw, w_in * 0.55)
+                new_l = max(0.5 * sx, w_in - 0.45 * sx - new_w)
+                try:
+                    tph.left = Inches(new_l)
+                    tph.width = Inches(new_w)
+                except Exception:
+                    pass
+            else:
+                try:
+                    tph.width = Inches(max(2.0 * sx, w_in - 0.35 * sx - tl))
+                except Exception:
+                    pass
+
     # 1. Cover & Closing
     if role in ("cover", "closing"):
         if role == "cover" and orig_cover_slide is not None:
@@ -1280,6 +1309,7 @@ def _render_slide_master_layout(
             c_sub = slide_ir.get("subtitle") or contact.get("thanks_text") or def_c_sub
             c_meta = "  |  ".join(p for p in [meta.get("author", ""), meta_org_unit(meta), contact.get("email", ""), contact.get("github", "")] if p)
             if title_ph is not None:
+                _clamp_title_ph_in_slide(title_ph)
                 _set_ph_text_fit(title_ph, c_title, default_pt=max(24.0, 38.0 * scale), min_pt=max(16.0, 20.0 * scale))
                 used.add(title_ph.placeholder_format.idx)
                 if len(bodies) >= 2:
@@ -1311,28 +1341,6 @@ def _render_slide_master_layout(
 
         _remove_unused_placeholders(slide, used)
         return slide
-
-    def _clamp_title_ph_in_slide(tph: Any) -> None:
-        """Clamp master Title placeholders authored past the right slide edge (e.g. SHZU Title 1 at x=9.3, w=5.83)."""
-        if tph is None:
-            return
-        tl = (tph.left or 0) / 914400.0
-        tw = (tph.width or 0) / 914400.0
-        if tl + tw > w_in - 0.15 * sx:
-            if tl > w_in * 0.55:
-                # Shift left so title has readable room inside slide (e.g. SHZU Title 1 at x=9.30!)
-                new_w = min(tw, w_in * 0.55)
-                new_l = max(0.5 * sx, w_in - 0.45 * sx - new_w)
-                try:
-                    tph.left = Inches(new_l)
-                    tph.width = Inches(new_w)
-                except Exception:
-                    pass
-            else:
-                try:
-                    tph.width = Inches(max(2.0 * sx, w_in - 0.35 * sx - tl))
-                except Exception:
-                    pass
 
     def _layout_chrome_margins(sl: Any) -> tuple[float, float, float]:
         """Return (banner_bottom, left_sidebar_right, top_right_logo_left) from slide_layout & slide_master."""
@@ -1656,12 +1664,19 @@ def _render_slide_master_layout(
             min_pt=max(12.0, 15.0 * scale),
         )
         used.add(title_ph.placeholder_format.idx)
+        t_left = (title_ph.left or 0) / 914400.0
+        t_right = t_left + (title_ph.width or 0) / 914400.0
+        if 0.45 * sx <= t_left <= 3.0 * sx:
+            left_x = max(left_x, t_left)
+        right_edge = w_in - 0.64 * sx
+        if (left_x + 5.5 * sx) <= t_right <= (w_in - 0.45 * sx):
+            right_edge = min(right_edge, max(t_right, w_in * 0.72))
         t_bottom = ((title_ph.top or 0) + (title_ph.height or 0)) / 914400.0
         # If title is long and still likely wraps onto 2 lines inside a narrow 1-line placeholder, add small vertical buffer
         extra_wrap_pad = 0.22 * sy if len(slide_ir.get("title", "")) > 18 and ((title_ph.height or 0) / 914400.0) < 0.85 * sy else 0.0
         top_y = max(min_top_y, t_bottom + 0.18 * sy + extra_wrap_pad)
         avail_h = max(1.4 * sy, h_in - top_y - bottom_guard)
-        body_box = (left_x, top_y, w_in - left_x - 0.64 * sx, avail_h)
+        body_box = (left_x, top_y, max(3.5 * sx, right_edge - left_x), avail_h)
     elif slide_ir.get("title"):
         # Master layout lacks a Title placeholder on Step 7 (e.g. CUC/SNNU/HAINANU/SWPU) -> synthesize clean header title!
         _, _, right_logo = _layout_chrome_margins(slide)

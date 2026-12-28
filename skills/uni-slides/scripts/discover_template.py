@@ -768,6 +768,7 @@ def _install_pptx_into_uni(
     source_key: str | None = None,
     variant_label: str | None = None,
     variant_aliases: list[str] | None = None,
+    variant_colors: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     if variant_id:
         rel_path = f"upstream/pptx/variants/{variant_id}/template.pptx"
@@ -779,7 +780,7 @@ def _install_pptx_into_uni(
     inspected = inspect_pptx_template(dst, out_dir=None, school_id=theme["id"], name_zh=theme["name_zh"])
     rep = inspected["report"]
     upstream_url = source_repo if source_repo.startswith(("http://", "https://", "user_supplied:")) else f"https://github.com/{source_repo}"
-    pptx_meta = {
+    pptx_meta: dict[str, Any] = {
         "template_path": rel_path,
         "template_kind": rep["template_kind"],
         "aspect_ratio": rep["aspect_ratio"],
@@ -792,12 +793,18 @@ def _install_pptx_into_uni(
         pptx_meta["label"] = variant_label
     if variant_aliases:
         pptx_meta["aliases"] = list(dict.fromkeys(variant_aliases))
+    if variant_colors and variant_colors.get("primary"):
+        pptx_meta["colors"] = derive_palette_from_primary(variant_colors["primary"], variant_colors.get("accent"))
+    elif variant_id and inspected.get("theme", {}).get("colors"):
+        pptx_meta["colors"] = inspected["theme"]["colors"]
     if variant_id:
         pptx_meta["upstream_pptx"] = upstream_url
         theme.setdefault("pptx_variants", {})[variant_id] = pptx_meta
     else:
         theme["pptx"] = pptx_meta
         theme.setdefault("official_resources", {})["upstream_pptx"] = upstream_url
+        if variant_colors and variant_colors.get("primary"):
+            theme["colors"] = derive_palette_from_primary(variant_colors["primary"], variant_colors.get("accent"))
     if rep.get("dominant_shape_colors") and theme.get("colors", {}).get("primary") == "#1B365D":
         theme["colors"] = inspected["theme"]["colors"]
     return rep
@@ -1449,7 +1456,7 @@ def _make_intranet_prompt(name_zh: str, fmt: str, available_formats: list[str], 
             f"尚未缓存「{name_zh}」的单位模板（企业/部门/机构模板通常为内部专有）。"
             f"请直接把 {name_zh} 的官方 .pptx 模板发给我一次，我将原位套用并永久缓存到本机"
             f"（支持同一单位按用途保存多套模板，如周报版/年终总结版/方案版）；"
-            f"若暂时手头没有单位模板，也可直接使用内置的 7 套开源可商用职场模板（商务蓝 / 极简白 / 瑞士红白 / 墨绿雅致 / 暖纸编辑 / 深蓝工程 / 深色发布，如 `--org workplace --variant 极简白`）。"
+            f"若暂时手头没有单位模板，也可直接使用内置的 7 套真人设计师商务模板（城市蓝天际线 / 现代玻璃幕墙 / 黑金天际线 / 深蓝商务流线 / 青灰几何商务 / 金融蓝金 / 经典红灰商务，如 `--org workplace --variant 经典红灰`）。"
         )
     if fmt == "pptx":
         return (
@@ -1549,6 +1556,11 @@ def ensure_school_templates(
                 if _fetch_catalog_pptx(spec, tmp_p):
                     uni_dir.mkdir(parents=True, exist_ok=True)
                     src_label = spec.get("repo") or spec.get("url", "")
+                    spec_colors = (
+                        {"primary": spec["primary_color"], **({"accent": spec["accent_color"]} if spec.get("accent_color") else {})}
+                        if spec.get("primary_color")
+                        else None
+                    )
                     rep = _install_pptx_into_uni(
                         tmp_p,
                         uni_dir,
@@ -1556,6 +1568,7 @@ def ensure_school_templates(
                         src_label,
                         variant_id=selected_variant_id,
                         source_key=expected_pptx_key,
+                        variant_colors=spec_colors,
                     )
                     fmt_reports[fmt] = {
                         "ready": True,
@@ -1599,6 +1612,11 @@ def ensure_school_templates(
                     if _fetch_catalog_pptx(spec, tmp_p):
                         uni_dir.mkdir(parents=True, exist_ok=True)
                         src_label = spec.get("repo") or spec.get("url", "")
+                        spec_colors = (
+                            {"primary": spec["primary_color"], **({"accent": spec["accent_color"]} if spec.get("accent_color") else {})}
+                            if spec.get("primary_color")
+                            else None
+                        )
                         _install_pptx_into_uni(
                             tmp_p,
                             uni_dir,
@@ -1606,6 +1624,7 @@ def ensure_school_templates(
                             src_label,
                             variant_id=selected_variant_id,
                             source_key=expected_pptx_key,
+                            variant_colors=spec_colors,
                         )
                         real_pptx = (
                             uni_dir / "upstream" / "pptx" / "variants" / selected_variant_id / "template.pptx"
