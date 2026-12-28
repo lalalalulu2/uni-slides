@@ -1,6 +1,6 @@
 # Contributing a University Template to `uni-slides`
 
-`uni-slides` keeps the Skill package itself **lightweight (< 400 KB)** by storing only **verified upstream URL metadata** inside [`skills/uni-slides/templates/catalog.json`](./skills/uni-slides/templates/catalog.json) — never binary `.pptx` files, images, or `.sty` archives.
+`uni-slides` keeps the Skill package itself **lightweight** (no bundled binaries; current size is shown in the README badge) by storing only **verified upstream URL metadata** inside [`skills/uni-slides/templates/catalog.json`](./skills/uni-slides/templates/catalog.json) — never binary `.pptx` files, images, or `.sty` archives.
 
 When a student asks their AI Agent for their university, `uni-slides` downloads **only that single university's real template on demand** into `~/.cache/uni-slides/`.
 
@@ -30,6 +30,7 @@ Add your school inside the `"universities"` array in [`skills/uni-slides/templat
   "name_zh": "示例大学",
   "name_en": "Demo University",
   "short_name": "DEMO",
+  "tier": "211",
   "aliases": ["示例", "示例大学", "Demo", "DEMO"],
   "primary_color": "#004098",
   "sources": {
@@ -57,6 +58,7 @@ Add your school inside the `"universities"` array in [`skills/uni-slides/templat
 | --- | --- | --- |
 | `id` | Yes | Lowercase alphanumeric + hyphen (e.g. `tongji`, `sysu`, `uestc`). Must be unique. |
 | `name_zh` | Yes | Official Chinese name (e.g. `同济大学`). |
+| `tier` | Yes | One of `985`, `211`, `ucas`, `hk_mo`, `double_first_class`, `featured` (`workplace_preset` is reserved). `verify_catalog.py` rejects anything else. |
 | `aliases` | Yes | Common Chinese/English abbreviations students type (e.g. `["同济", "同济大学", "Tongji", "TJU"]`). |
 | `primary_color` | Yes | Official VI hex color (`#RRGGBB`), used for charts and accents. |
 | `sources.pptx` | Optional | `repo` (`owner/name`), exact `branch` (`main` or `master`), and exact `raw_file` path inside the repo. |
@@ -70,13 +72,13 @@ Add your school inside the `"universities"` array in [`skills/uni-slides/templat
 Run the catalog validator (both schema + live GitHub link check):
 
 ```bash
-uv run python skills/uni-slides/scripts/verify_catalog.py --check-remote
+uv run skills/uni-slides/scripts/verify_catalog.py --check-remote
 ```
 
 Then test an end-to-end build for your university:
 
 ```bash
-uv run python skills/uni-slides/scripts/build_deck.py \
+uv run skills/uni-slides/scripts/build_deck.py \
   --ir skills/uni-slides/examples/course_report.ir.json \
   --school "示例大学" \
   --formats pptx,html,latex \
@@ -87,6 +89,10 @@ Check that:
 1. `verify_catalog.py --check-remote` returns `"ok": true` with `"errors": []` and `"remote_failures": []`.
 2. `build_report.json` reports `"ok": true` and `skills/uni-slides/` itself remains clean (`git status` shows only your edit to `catalog.json`, never downloaded binary files).
 3. `uv run pytest -v` passes completely.
+4. Regenerate the coverage docs so README / `docs/UNIVERSITIES.md` numbers stay in sync (CI runs this with `--check`):
+   ```bash
+   uv run scripts/generate_universities_doc.py
+   ```
 
 ---
 

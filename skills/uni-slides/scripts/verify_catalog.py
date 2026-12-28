@@ -31,6 +31,9 @@ CATALOG_PATH = TEMPLATES_DIR / "catalog.json"
 GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
 
 
+
+ALLOWED_TIERS = {"985", "211", "ucas", "hk_mo", "double_first_class", "featured", "workplace_preset"}
+
 def _check_raw_url(repo: str, branch: str, raw_file: str) -> tuple[bool, str]:
     """Verify exact branch & file existence on official github.com via blobless git tree check."""
     enc = "/".join(urllib.parse.quote(seg) for seg in raw_file.split("/"))
@@ -150,7 +153,10 @@ def verify_catalog(
         "tier_hk_mo": 0,
         "tier_double_first_class": 0,
         "tier_featured": 0,
+        "tier_ucas": 0,
         "tier_workplace_preset": 0,
+        "universities": 0,
+        "pptx_universities": 0,
         "workplace_pptx_templates": 0,
         "pptx": 0,
         "pptx_intranet_only": 0,
@@ -178,10 +184,20 @@ def verify_catalog(
             counts["tier_double_first_class"] += 1
         elif tier == "featured":
             counts["tier_featured"] += 1
+        elif tier == "ucas":
+            counts["tier_ucas"] += 1
         elif tier == "workplace_preset":
             counts["tier_workplace_preset"] += 1
             src_wp = u.get("sources") or {}
             counts["workplace_pptx_templates"] += (1 if "pptx" in src_wp else 0) + len(src_wp.get("pptx_variants") or [])
+
+        if tier not in ALLOWED_TIERS:
+            errors.append(f"'{uid}': unknown tier '{tier}' (allowed: {', '.join(sorted(ALLOWED_TIERS))})")
+        is_university = tier != "workplace_preset"
+        if is_university:
+            counts["universities"] += 1
+            if "pptx" in (u.get("sources") or {}):
+                counts["pptx_universities"] += 1
 
         if not u.get("name_zh"):
             errors.append(f"'{uid}': missing name_zh")

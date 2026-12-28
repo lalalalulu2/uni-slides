@@ -1164,3 +1164,105 @@ def test_builtin_workplace_presets_routing_and_dark_theme_rendering(tmp_path: Pa
     assert _slide_has_dark_background(out_prs.slides[0]) is True
     assert _slide_has_dark_background(out_prs.slides[5]) is True
 
+
+
+# ---------------------------------------------------------------------------------------------
+# Inline math, chapter badges, fidelity labels, clone hints & docs consistency
+# ---------------------------------------------------------------------------------------------
+
+
+def test_inline_math_segments_and_currency_safety() -> None:
+    import render_pptx as rp
+
+    assert rp._latex_math_segments(r"\rho_l") == [("ρ", 0), ("l", -1)]
+    assert rp._latex_math_segments(r"\mathcal{L}_{CE}") == [("L", 0), ("CE", -1)]
+    assert rp._latex_math_segments(r"x^{2}") == [("x", 0), ("2", 1)]
+    assert rp._pretty_math_unicode(r"\rho_l") == "ρₗ"
+    assert rp._text_has_inline_math("第 $l$ 层")
+    # Currency must not be treated as math
+    assert not rp._text_has_inline_math("预算 $5 和 $10 万")
+    segs = rp._inline_math_segments("复杂度 $O(n^2)$。")
+    assert segs == [("复杂度 O(n", 0), ("2", 1), (")。", 0)]
+
+
+def test_pptx_inline_math_becomes_native_subscript_runs(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    report = build_deck(
+        ir_path=EXAMPLES_DIR / "thesis_defense.ir.json",
+        out_dir=out,
+        formats=["pptx"],
+        school="generic-academic",
+        auto_fetch=False,
+    )
+    pptx_rep = report["outputs"]["pptx"]
+    assert pptx_rep["inline_math_runs"] > 0
+    prs = Presentation(pptx_rep["output_path"])
+    all_text = []
+    baselines = []
+    for slide in prs.slides:
+        for sh in slide.shapes:
+            if not sh.has_text_frame:
+                continue
+            for para in sh.text_frame.paragraphs:
+                for run in para.runs:
+                    all_text.append(run.text)
+                    rpr = run._r.find("{http://schemas.openxmlformats.org/drawingml/2006/main}rPr")
+                    if rpr is not None and rpr.get("baseline"):
+                        baselines.append(rpr.get("baseline"))
+    joined = "".join(all_text)
+    assert "$l$" not in joined and "\\rho" not in joined, "raw LaTeX leaked into PPTX text"
+    assert "-25000" in baselines, "expected native subscript runs"
+
+
+def test_section_numbers_follow_slide_sections() -> None:
+    import json
+
+    import render_pptx as rp
+
+    ir = json.loads((EXAMPLES_DIR / "thesis_defense.ir.json").read_text(encoding="utf-8"))
+    sections = rp._collect_sections(ir["slides"])
+    nums = rp._section_numbers(ir["slides"], sections)
+    by_section = {}
+    for s, n in zip(ir["slides"], nums):
+        if s.get("layout") not in ("cover", "toc", "references", "closing") and s.get("section"):
+            by_section.setdefault(s["section"], set()).add(n)
+    assert by_section["研究背景"] == {1}
+    assert by_section["实验评估"] == {3}
+    assert max(nums) == 4
+
+
+def test_fidelity_summary_reported(tmp_path: Path) -> None:
+    report = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=tmp_path / "out",
+        formats=["pptx"],
+        school="generic-academic",
+        auto_fetch=False,
+    )
+    level = report["fidelity_summary"]["pptx"]
+    assert level in ("native", "derived", "colors_only", "generic")
+    assert report["outputs"]["pptx"]["fidelity_note"]
+    if level != "native":
+        assert report["fidelity_warnings"], "non-native output must produce a fidelity warning"
+
+
+def test_clone_hints_overridable_from_theme() -> None:
+    import render_pptx as rp
+
+    rp._set_active_clone_hints({"pptx": {"clone_hints": {"page_counter_shape_names": ["页码框"]}}})
+    try:
+        assert rp._hint("page_counter_shape_names") == ("页码框",)
+        assert "导航一" in rp._hint("nav_placeholder_texts")
+    finally:
+        rp._set_active_clone_hints(None)
+    assert rp._hint("page_counter_shape_names") == ("TextBox 59",)
+
+
+def test_docs_numbers_in_sync_with_catalog() -> None:
+    proc = subprocess.run(
+        ["uv", "run", "-q", str(REPO_ROOT / "scripts" / "generate_universities_doc.py"), "--check"],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout

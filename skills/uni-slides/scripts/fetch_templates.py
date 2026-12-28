@@ -16,6 +16,9 @@ import sys
 import tempfile
 import urllib.parse
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from netutil import CURL_STALL_ARGS, FAILURE_HINT, GIT_STALL_ARGS, candidate_urls, github_repo_url, log, short_url, step  # noqa: E402
 from typing import Any
 
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -263,14 +266,26 @@ def _ensure_repo(repo: str, cache_name: str, cache_dir: Path | None, tmp_root: P
             return cand
     dest = tmp_root / cache_name
     if not dest.exists():
-        proc = subprocess.run(
-            ["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(dest)],
-            capture_output=True,
-            text=True,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        )
-        if proc.returncode != 0:
-            print(f"[warn] Failed to clone {repo}: {proc.stderr.strip()}", file=sys.stderr)
+        proc = None
+        with step(f"git clone {repo}") as st:
+            for url in candidate_urls(github_repo_url(repo)):
+                shutil.rmtree(dest, ignore_errors=True)
+                try:
+                    proc = subprocess.run(
+                        ["git", *GIT_STALL_ARGS, "clone", "--depth", "1", url, str(dest)],
+                        capture_output=True,
+                        text=True,
+                        timeout=180,
+                        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+                    )
+                except subprocess.TimeoutExpired:
+                    proc = None
+                    continue
+                if proc.returncode == 0:
+                    st["ok"] = True
+                    break
+        if proc is None or proc.returncode != 0:
+            print(f"[warn] Failed to clone {repo}: {(proc.stderr.strip() if proc else 'timeout')}\n[hint] {FAILURE_HINT}", file=sys.stderr)
             return None
     return dest
 
@@ -278,17 +293,28 @@ def _ensure_repo(repo: str, cache_name: str, cache_dir: Path | None, tmp_root: P
 def _download_direct_url_file(url: str, dest: Path) -> bool:
     """Download a direct HTTP/HTTPS binary asset (e.g. GitHub Release template asset)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        proc = subprocess.run(
-            ["curl", "-fsSL", "--max-time", "60", "--retry", "2", "--retry-delay", "1", "--retry-all-errors", url, "-o", str(dest)],
-            capture_output=True,
-            text=True,
-            timeout=90,
-        )
-        if proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256:
-            return True
-    except subprocess.TimeoutExpired:
-        pass
+    return _curl_with_mirror(url, dest, max_time=120)
+
+
+def _curl_with_mirror(url: str, dest: Path, max_time: int) -> bool:
+    """curl a URL mirror-first (UNI_SLIDES_GH_PROXY) with stall detection and stderr progress."""
+    with step(f"下载 {short_url(url)}") as st:
+        for cand in candidate_urls(url):
+            try:
+                proc = subprocess.run(
+                    ["curl", "-fsSL", "--max-time", str(max_time), *CURL_STALL_ARGS, "--retry", "2", "--retry-delay", "1",
+                     "--retry-all-errors", cand, "-o", str(dest)],
+                    capture_output=True,
+                    text=True,
+                    timeout=max_time * 3 + 15,
+                )
+                if proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256:
+                    st["ok"] = True
+                    log(f"  已下载 {dest.stat().st_size / 1024:.0f} KB")
+                    return True
+            except subprocess.TimeoutExpired:
+                continue
+    print(f"[hint] {FAILURE_HINT}", file=sys.stderr)
     return False
 
 
@@ -297,28 +323,26 @@ def _download_raw_github_file(repo: str, branch: str, rel_path: str, dest: Path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     enc_path = "/".join(urllib.parse.quote(seg) for seg in rel_path.split("/"))
     url = f"https://raw.githubusercontent.com/{repo}/{branch}/{enc_path}"
-    try:
-        proc = subprocess.run(
-            ["curl", "-fsSL", "--max-time", "20", "--retry", "2", "--retry-delay", "1", "--retry-all-errors", url, "-o", str(dest)],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        if proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256:
-            return True
-    except subprocess.TimeoutExpired:
-        pass
+    if _curl_with_mirror(url, dest, max_time=40):
+        return True
 
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     with tempfile.TemporaryDirectory(prefix="unislides_raw_") as td:
-        p = subprocess.run(
-            ["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout", "--branch", branch, f"https://github.com/{repo}.git", td],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            env=env,
-        )
-        if p.returncode != 0:
+        p = None
+        for clone_url in candidate_urls(github_repo_url(repo)):
+            try:
+                p = subprocess.run(
+                    ["git", *GIT_STALL_ARGS, "clone", "--depth", "1", "--filter=blob:none", "--no-checkout", "--branch", branch, clone_url, td],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    env=env,
+                )
+            except subprocess.TimeoutExpired:
+                p = None
+            if p is not None and p.returncode == 0:
+                break
+        if p is None or p.returncode != 0:
             return False
         co = subprocess.run(
             ["git", "-C", td, "checkout", "HEAD", "--", rel_path],

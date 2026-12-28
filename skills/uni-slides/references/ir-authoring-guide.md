@@ -42,6 +42,18 @@ validated JSON file renders cleanly to PPTX, LaTeX Beamer, and HTML.
 | `references` | `title`, `references` (`string[]`) | 参考文献列表、已发表论文清单 |
 | `closing` | `title`, `subtitle`, `contact` (`email`, `github`, `thanks_text`), `qa_predictions` | 致谢 / Q&A 结束页 |
 
+> Give every non-cover slide a `section` whose wording matches (or is contained in) one of the
+> `toc` titles — templates with chapter badges number slides from it.
+
+## Inline Math in Text Fields
+
+Any text field (bullets, labels, captions, `formula.symbols[].meaning`, table cells…) may contain
+inline LaTeX as `$...$`, e.g. `"第 $l$ 层的保留率 $\\rho_l$"`. Opening `$` must be followed by a
+non-space and closing `$` must not be followed by a digit, so `预算 $5 和 $10` stays literal; use
+`\\$` for an explicit dollar sign.
+- **PPTX**: converted to Unicode with native subscript/superscript runs (`ρₗ`, `x²`).
+- **HTML / LaTeX**: passed through to MathJax / LaTeX unchanged.
+
 > Every slide also accepts optional `speaker_notes` (or `notes`) for presenter remarks embedded in PPTX notes, Marp HTML comments, and Beamer `% NOTE:` comments.
 
 ## Declarative Charts (`figure.chart`)

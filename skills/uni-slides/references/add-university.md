@@ -1,12 +1,17 @@
 # Adding a New University Theme Pack
 
-Anyone can add a new university in under 5 minutes—either manually or by
-extracting tokens from an existing `.pptx` / Beamer template.
+> **Agents / end users:** you do not need to edit the skill. Build once with
+> `uv run "<SKILL_DIR>/scripts/build_deck.py" --org "<学校>" --template <school.pptx> --save-org ...`
+> and the template is cached in `~/.cache/uni-slides/` for all future runs.
+>
+> **Contributors:** the preferred way to add a public school is a single `catalog.json`
+> entry — see `CONTRIBUTING.md` in the repository. The options below create a
+> bundled theme pack and are run **from a repository checkout**.
 
 ## Option A: Auto-Extract from an Existing School Template (Fastest)
 
 ```bash
-uv run python skills/uni-slides/scripts/inspect_pptx_template.py \
+uv run skills/uni-slides/scripts/inspect_pptx_template.py \
   path/to/official_school.pptx \
   --school-id ustc \
   --name-zh "中国科学技术大学" \

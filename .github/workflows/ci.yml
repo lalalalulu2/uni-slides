@@ -37,6 +37,7 @@ jobs:
         run: |
           uv run python -m py_compile skills/uni-slides/scripts/*.py
           uv run skills/uni-slides/scripts/verify_catalog.py
+          uv run scripts/generate_universities_doc.py --check
 
       - name: Sync core 6 university templates into cache & run test suite
         run: |

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "description": "Complete catalog of all 115 Chinese Project 985 (39) & Project 211 (76 non-985) universities plus UCAS (116 total). Every public PPTX, Marp (HTML), and LaTeX Beamer upstream source is git-tree-verified; universities whose official .pptx templates are campus-intranet-only are explicitly marked pptx_availability='intranet_only' so Agents prompt the user to upload their school's .pptx once and cache it permanently in ~/.cache/uni-slides/.",
+  "description": "Curated catalog of Greater China universities (Project 985 / 211, UCAS, Hong Kong & Macau, Double First-Class, featured research universities) plus built-in workplace presets. Each entry lists public upstream PPTX / Marp / Beamer sources; schools whose official .pptx is campus-intranet-only are marked pptx_availability='intranet_only' so the agent asks the user to upload it once and caches it under ~/.cache/uni-slides/. Coverage numbers are computed by scripts/generate_universities_doc.py — do not hard-code counts here.",
   "universities": [
     {
       "id": "thu",
@@ -2726,7 +2726,7 @@
       "name_zh": "中国科学院大学",
       "name_en": "University of Chinese Academy of Sciences",
       "short_name": "UCAS",
-      "tier": "double-first-class",
+      "tier": "ucas",
       "aliases": [
         "国科大",
         "中国科学院大学",

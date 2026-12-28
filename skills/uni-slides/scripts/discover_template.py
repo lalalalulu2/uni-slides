@@ -54,6 +54,7 @@ from common import (
 )
 from inspect_beamer_template import inspect_beamer_template
 from inspect_pptx_template import inspect_pptx_template
+from netutil import CURL_STALL_ARGS, FAILED_FETCHES, FAILURE_HINT, GIT_STALL_ARGS, candidate_urls, github_repo_url, log, record_failure, short_url, step
 
 CATALOG_PATH = TEMPLATES_DIR / "catalog.json"
 GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
@@ -120,17 +121,31 @@ def find_catalog_entry_with_variant(query: str) -> tuple[dict[str, Any] | None, 
 
 
 def _curl_download(url: str, dest: Path, timeout: int = 30, referer: str | None = None) -> bool:
+    """Download `url` to `dest` (mirror-first for GitHub URLs, progress logged to stderr)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["curl", "-fsSL", "--max-time", str(timeout), "--retry", "2", "--retry-delay", "1", "--retry-all-errors"]
+    with step(f"下载 {short_url(url)}") as st:
+        for cand in candidate_urls(url):
+            if _curl_download_once(cand, dest, timeout=timeout, referer=referer):
+                st["ok"] = True
+                log(f"  已下载 {dest.stat().st_size / 1024:.0f} KB")
+                return True
+    record_failure(url)
+    return False
+
+
+def _curl_download_once(url: str, dest: Path, timeout: int = 30, referer: str | None = None) -> bool:
+    cmd = ["curl", "-fsSL", "--max-time", str(timeout), *CURL_STALL_ARGS, "--retry", "2", "--retry-delay", "1", "--retry-all-errors"]
     if referer:
         cmd += ["-e", referer]
     cmd += [url, "-o", str(dest)]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 10)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout * 3 + 15)
         if proc.returncode == 0 and dest.exists() and dest.stat().st_size > 256:
             return True
+        if proc.returncode == 28:
+            log(f"  curl 超时/传输停滞 ({short_url(url)})")
     except subprocess.TimeoutExpired:
-        pass
+        log(f"  curl 超时 ({short_url(url)})")
 
     # Fallback: Python OpenSSL urllib (handles Chinese .edu.cn TLS ciphers where macOS LibreSSL curl resets)
     try:
@@ -142,7 +157,7 @@ def _curl_download(url: str, dest: Path, timeout: int = 30, referer: str | None 
         if referer:
             headers["Referer"] = referer
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+        with urllib.request.urlopen(req, timeout=min(timeout, 30), context=ctx) as resp:
             data = resp.read(150_000_000)
         if len(data) > 256:
             dest.write_bytes(data)
@@ -152,26 +167,41 @@ def _curl_download(url: str, dest: Path, timeout: int = 30, referer: str | None 
     return False
 
 
+def _git_clone(args: list[str], repo: str, dest: str, timeout: int) -> subprocess.CompletedProcess:
+    """Run `git clone <args> <repo-url> <dest>` mirror-first with stall detection and progress logging."""
+    last: subprocess.CompletedProcess | None = None
+    with step(f"git clone {repo}") as st:
+        for url in candidate_urls(github_repo_url(repo)):
+            shutil.rmtree(dest, ignore_errors=True)
+            Path(dest).mkdir(parents=True, exist_ok=True)
+            try:
+                last = subprocess.run(
+                    ["git", *GIT_STALL_ARGS, "clone", *args, url, dest],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    env=GIT_ENV,
+                )
+            except subprocess.TimeoutExpired:
+                log(f"  git clone 超时 ({timeout}s)")
+                last = subprocess.CompletedProcess(args=[], returncode=124, stdout="", stderr="timeout")
+                continue
+            if last.returncode == 0:
+                st["ok"] = True
+                return last
+    record_failure(f"git clone {repo}")
+    return last or subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="")
+
+
 def _git_checkout_single_file(repo: str, branch: str, rel_path: str, dest: Path, timeout: int = 90) -> bool:
     """Fetch a single file from official github.com via blobless partial clone (no full repo download)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="unislides_raw_") as td:
-        clone_cmd = ["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout"]
-        if branch:
-            clone_cmd += ["--branch", branch]
-        clone_cmd += [f"https://github.com/{repo}.git", td]
-        p = subprocess.run(clone_cmd, capture_output=True, text=True, timeout=30, env=GIT_ENV)
+        base_args = ["--depth", "1", "--filter=blob:none", "--no-checkout"]
+        p = _git_clone(base_args + (["--branch", branch] if branch else []), repo, td, timeout=60)
         if p.returncode != 0 and branch:
             # Retry default HEAD branch if specified branch didn't match
-            shutil.rmtree(td, ignore_errors=True)
-            Path(td).mkdir(parents=True, exist_ok=True)
-            p = subprocess.run(
-                ["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout", f"https://github.com/{repo}.git", td],
-                capture_output=True,
-                text=True,
-                timeout=30,
-                env=GIT_ENV,
-            )
+            p = _git_clone(base_args, repo, td, timeout=60)
         if p.returncode != 0:
             return False
         co = subprocess.run(
@@ -200,13 +230,7 @@ def _download_raw_github(repo: str, branch: str, rel_path: str, dest: Path) -> b
 
 
 def _clone_shallow(repo: str, dest: Path, timeout: int = 45) -> bool:
-    proc = subprocess.run(
-        ["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(dest)],
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        env=GIT_ENV,
-    )
+    proc = _git_clone(["--depth", "1"], repo, str(dest), timeout=timeout)
     if proc.returncode == 0 and dest.exists():
         return True
     # Fallback: official GitHub zipball via Python OpenSSL (handles macOS LibreSSL git TLS resets)
@@ -232,13 +256,7 @@ def _clone_shallow(repo: str, dest: Path, timeout: int = 45) -> bool:
 def _list_repo_files_blobless(repo: str, timeout: int = 18) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="unislides_ls_") as td:
         dest = Path(td) / "repo"
-        p = subprocess.run(
-            ["git", "clone", "--depth", "1", "--filter=blob:none", "--no-checkout", f"https://github.com/{repo}.git", str(dest)],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env=GIT_ENV,
-        )
+        p = _git_clone(["--depth", "1", "--filter=blob:none", "--no-checkout"], repo, str(dest), timeout=timeout)
         if p.returncode != 0:
             return []
         ls = subprocess.run(
@@ -1716,6 +1734,9 @@ def ensure_school_templates(
         "formats": fmt_reports,
         "any_real_template_ready": any(v.get("ready") for v in fmt_reports.values()),
         "requires_user_template": any(v.get("requires_user_template") for v in fmt_reports.values()),
+        # Non-empty => some downloads failed: a missing format may be a NETWORK problem, not a private template.
+        "network_errors": list(FAILED_FETCHES),
+        **({"network_hint": FAILURE_HINT} if FAILED_FETCHES else {}),
     }
 
 

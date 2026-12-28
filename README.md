@@ -9,7 +9,7 @@
 [![Public Templates](https://img.shields.io/badge/公开直用-114%20高校%20%2B%207%20套商务模板-00693E.svg)](./docs/UNIVERSITIES.md)
 [![114-School Audited](https://img.shields.io/badge/114%20校压测-0%20崩溃%20·%20自动防重叠-0A7E8C.svg)](#audit-quality)
 [![Formats](https://img.shields.io/badge/格式-PPTX%20%C2%B7%20HTML%20%C2%B7%20LaTeX-1B4F9C.svg)](#quickstart)
-[![Skill Size](https://img.shields.io/badge/Skill%20体积-~645%20KB-E67E22.svg)](#architecture)
+[![Skill Size](https://img.shields.io/badge/Skill%20体积-~674%20KB-E67E22.svg)](#architecture)
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-社区认可-1E88E5.svg)](https://linux.do/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
@@ -75,7 +75,7 @@ npx skills add lalalalulu2/uni-slides
 | **论文直抽与真实性** | 喂 PDF/Word 常丢图丢表，甚至瞎编实验数字 | **内置 `extract_source.py` 一键抽取论文 PDF / `.docx` / `.md`** 中的真实高清实验图、原生表格、LaTeX 公式与参考文献 |
 | **排版防重叠保证** | 换个模板就文字压校徽、越界裁切 | **114 所公开 `.pptx` 全量实测 + 内置几何重叠/越界自动巡检（`audit_pptx`）**，自动避让校徽与侧边栏 |
 | **输出格式** | 往往只支持在线预览或收费导出 PPT | **一次写稿，自由输出 PPTX / HTML（离线单文件）/ LaTeX（Overleaf 压缩包）** |
-| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~645 KB**（只存地址索引），用哪所学校/单位才按需拉取或本地缓存哪所 |
+| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~674 KB**（只存地址索引），用哪所学校/单位才按需拉取或本地缓存哪所 |
 
 ---
 
@@ -97,7 +97,7 @@ npx skills add lalalalulu2/uni-slides
 git clone https://github.com/lalalalulu2/uni-slides.git
 cd uni-slides
 ./scripts/install_skill.sh antigravity        # 安装到 Antigravity (~/.gemini/config/skills/uni-slides)
-./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（~645 KB，可脱离仓库使用）
+./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（~674 KB，可脱离仓库使用）
 ./scripts/install_skill.sh claude             # 安装到 Claude Code (~/.claude/skills/uni-slides)
 ./scripts/install_skill.sh all                # 同时安装到 Antigravity / Claude Code / Codex
 ```
@@ -134,11 +134,13 @@ cd uni-slides
 | --- | --- | --- |
 | **PPTX / POTX** | **114 / 152 所（75.0%）** | **37/39 所 985（94.9%）** + 53/76 所 211 + 港澳 6/8 + 南科大/上科大/西湖/港科广/深大/杭电等 |
 | **HTML (Marp)** | **115 / 152 所（75.7%）** | 含 **15 所**原生 Marp 主题 + 自动提取真实 `.pptx` 校徽/底图/校色派生，0.6 秒离线编译 |
-| **LaTeX (Beamer)** | **93 / 152 所（61.2%）** | **39/39 全部 985（100%）** + **7/8 港澳名校**，一键输出 Overleaf 压缩包 |
+| **LaTeX (Beamer)** | **93 / 152 所（61.2%）** | **39/39 全部 985（100.0%）** + **7/8 港澳名校**，一键输出 Overleaf 压缩包 |
 
 - **985 公开直拉 `.pptx`（37/39）**：清华 · 北大 · 人大 · 北航 · 北理 · 农大 · 北师大 · 中央民大 · 南开 · 天大 · 大工 · 东北大 · 吉大 · 哈工大 · 复旦 · 同济 · 上交 · 华东师大 · 南大 · 东南 · 浙大 · 中科大 · 厦大 · 山大 · 海大 · 武大 · 华科 · 湖大 · 中南 · 中山 · 华工 · 川大 · 重大 · 电子科大 · 西交 · 西工大 · 西农
 - **港澳名校（8 所）**：香港大学 · 香港中文大学 · 香港科技大学 · 香港理工大学 · 香港城市大学 · 香港浸会大学 · 澳门大学 · 澳门科技大学
 - **双一流与超人气特色名校（28 所）**：南方科技大学 · 上海科技大学 · 西湖大学 · 港中深 · 港科广 · 深圳大学 · 西交利物浦 · 杭州电子科技大学 · 重庆邮电大学 · 浙江工业大学 · 广东工业大学 · 南京邮电大学 · 南京信息工程大学 · 宁波大学 · 华南农业大学 · 西南石油大学 · 成都理工大学 · 南京医科大学 · 天津工业大学 · 江苏大学 · 燕山大学 · 南京林业大学 · 湘潭大学 · 首都师范大学 等
+
+> **关于“真实模板”的程度**：PPTX 在有公开 `.pptx` 时直接复用原母版/原页面；HTML 只有部分学校是原生 Marp 主题，其余由真实 `.pptx` 的校徽、底图与校色派生（版式为通用版式）；部分学校的 Beamer 仅有配色/校徽包。每次构建的 `build_report.json` 都会用 `fidelity`（`native` / `derived` / `colors_only` / `generic`）如实标注。
 
 👉 [**查看全部 152 所高校完整支持矩阵 (`docs/UNIVERSITIES.md`)**](./docs/UNIVERSITIES.md)
 
@@ -212,7 +214,7 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/verify_catalog.py --check-remo
 </details>
 
 <details>
-<summary><b>为什么收录 152 所高校 + 工作单位适配却只有 ~645 KB？（架构说明）</b></summary>
+<summary><b>为什么收录 152 所高校 + 工作单位适配却只有 ~674 KB？（架构说明）</b></summary>
 
 - **零二进制只读 Skill**：Skill 本体仅包含内嵌 PEP 723 依赖的 Python 脚本、IR 规范与 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 地址索引，不打包任何 `.pptx` / 图片 / `.sty`；
 - **按需懒加载缓存**：首次指定某所高校时，才把该校单个模板拉取到 `~/.cache/uni-slides/`（支持 `UNI_SLIDES_CACHE_DIR` 自定义），对高校官网几百 MB 的 ZIP / RAR 大包自动采用 **HTTP 206 Range 单文件提取**，无需整包下载；

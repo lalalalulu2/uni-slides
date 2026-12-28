@@ -78,23 +78,198 @@ def _clean_md_inline(text: str | None) -> str:
     return s
 
 
-def _pretty_math_unicode(expr: str | None) -> str:
-    """Convert common LaTeX math symbol notation into clean Unicode for PPTX text boxes."""
-    s = str(expr or "").strip().strip("$")
-    s = re.sub(r"\\(?:mathcal|mathbf|mathrm|mathbb|text)\{([^{}]+)\}", r"\1", s)
-    repls = {
-        r"\alpha": "α", r"\beta": "β", r"\gamma": "γ", r"\delta": "δ",
-        r"\epsilon": "ε", r"\varepsilon": "ε", r"\theta": "θ", r"\lambda": "λ",
-        r"\mu": "μ", r"\pi": "π", r"\rho": "ρ", r"\sigma": "σ", r"\tau": "τ",
-        r"\phi": "φ", r"\omega": "ω", r"\Delta": "Δ", r"\Sigma": "Σ", r"\Omega": "Ω",
-        r"\times": "×", r"\cdot": "·", r"\le": "≤", r"\ge": "≥", r"\approx": "≈",
-        r"\neq": "≠", r"\to": "→", r"\rightarrow": "→", r"\infty": "∞",
-    }
-    for k, v in repls.items():
-        s = s.replace(k, v)
-    s = re.sub(r"_\{([^{}]+)\}", r"_\1", s)
-    s = re.sub(r"\^\{([^{}]+)\}", r"^\1", s)
+_LATEX_CMD_UNICODE: dict[str, str] = {
+    # Greek
+    "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε", "varepsilon": "ε",
+    "zeta": "ζ", "eta": "η", "theta": "θ", "vartheta": "ϑ", "iota": "ι", "kappa": "κ",
+    "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "pi": "π", "rho": "ρ", "sigma": "σ",
+    "tau": "τ", "upsilon": "υ", "phi": "φ", "varphi": "φ", "chi": "χ", "psi": "ψ", "omega": "ω",
+    "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π",
+    "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
+    # Operators & relations
+    "times": "×", "cdot": "·", "div": "÷", "pm": "±", "mp": "∓", "le": "≤", "leq": "≤",
+    "ge": "≥", "geq": "≥", "approx": "≈", "neq": "≠", "ne": "≠", "equiv": "≡", "sim": "∼",
+    "propto": "∝", "to": "→", "rightarrow": "→", "leftarrow": "←", "Rightarrow": "⇒",
+    "infty": "∞", "in": "∈", "notin": "∉", "subset": "⊂", "subseteq": "⊆", "cup": "∪",
+    "cap": "∩", "forall": "∀", "exists": "∃", "partial": "∂", "nabla": "∇", "sum": "∑",
+    "prod": "∏", "int": "∫", "ell": "ℓ", "cdots": "⋯", "ldots": "…", "dots": "…",
+    "mid": "|", "lVert": "‖", "rVert": "‖", "langle": "⟨", "rangle": "⟩",
+    "log": "log", "ln": "ln", "exp": "exp", "max": "max", "min": "min", "arg": "arg",
+    "sin": "sin", "cos": "cos", "tan": "tan", "lim": "lim",
+    # Spacing / sizing commands that should vanish
+    "left": "", "right": "", "big": "", "Big": "", "bigl": "", "bigr": "",
+    "quad": " ", "qquad": "  ", "displaystyle": "", "limits": "",
+}
+_LATEX_ACCENTS: dict[str, str] = {"hat": "\u0302", "bar": "\u0304", "tilde": "\u0303", "vec": "\u20d7", "dot": "\u0307"}
+# Pandoc-style inline math: opening `$` must be followed by non-space, closing `$` preceded by
+# non-space and NOT followed by a digit, so currency such as "预算 $5 和 $10" is left untouched.
+_INLINE_MATH_RE = re.compile(r"(?<![\\$])\$(?=\S)([^$\n]*?\S)(?<!\\)\$(?!\d)")
+_UNICODE_SUB = str.maketrans("0123456789+-=()aehijklmnoprstuvxβγρφχ", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓᵦᵧᵨᵩᵪ")
+_UNICODE_SUP = str.maketrans("0123456789+-=()abcdefghijklmnoprstuvwxyzABDEGHIJKLMNOPRTUVW", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻᴬᴮᴰᴱᴳᴴᴵᴶᴷᴸᴹᴺᴼᴾᴿᵀᵁⱽᵂ")
+
+
+def _read_tex_group(s: str, i: int) -> tuple[str, int]:
+    """Read a `{...}` group or a single token starting at s[i]; return (content, next_index)."""
+    if i >= len(s):
+        return "", i
+    if s[i] == "{":
+        depth, j = 1, i + 1
+        while j < len(s) and depth:
+            if s[j] == "{":
+                depth += 1
+            elif s[j] == "}":
+                depth -= 1
+            j += 1
+        return s[i + 1 : j - 1], j
+    if s[i] == "\\":
+        m = re.match(r"\\[A-Za-z]+|\\.", s[i:])
+        tok = m.group(0) if m else s[i]
+        return tok, i + len(tok)
+    return s[i], i + 1
+
+
+def _latex_flat_unicode(expr: str) -> str:
+    """Convert a LaTeX math fragment (without sub/superscript structure) into plain Unicode."""
+    s = str(expr or "")
+    s = re.sub(r"\\(?:mathcal|mathbf|mathrm|mathbb|mathit|mathsf|boldsymbol|bm|text|textrm|textbf|operatorname)\s*\{([^{}]*)\}", r"\1", s)
+    s = re.sub(
+        r"\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}",
+        lambda m: "/".join(t if len(t.strip()) <= 1 or re.fullmatch(r"\\?[A-Za-z0-9]+", t.strip()) else f"({t})" for t in (m.group(1), m.group(2))),
+        s,
+    )
+    s = re.sub(r"\\sqrt\s*\{([^{}]*)\}", r"√(\1)", s)
+    for name, mark in _LATEX_ACCENTS.items():
+        s = re.sub(r"\\" + name + r"\s*\{([^{}])\}", lambda m, mk=mark: m.group(1) + mk, s)
+        s = re.sub(r"\\" + name + r"\s+([A-Za-z])", lambda m, mk=mark: m.group(1) + mk, s)
+    s = s.replace(r"\|", "‖").replace(r"\{", "{").replace(r"\}", "}").replace(r"\,", " ").replace(r"\;", " ").replace(r"\!", "")
+    s = re.sub(r"\\([A-Za-z]+)", lambda m: _LATEX_CMD_UNICODE.get(m.group(1), m.group(1)), s)
     return s.replace("\\", "")
+
+
+def _latex_math_segments(expr: str | None) -> list[tuple[str, int]]:
+    """Split a LaTeX math expression into Unicode text segments tagged with a baseline:
+    0 = normal, -1 = subscript, +1 = superscript (rendered as native PPTX sub/superscript runs)."""
+    s = str(expr or "").strip()
+    if s.startswith("$") and s.endswith("$") and len(s) >= 2:
+        s = s[1:-1]
+    segs: list[tuple[str, int]] = []
+    buf = ""
+    i = 0
+    while i < len(s):
+        ch = s[i]
+        if ch in "_^":
+            if buf:
+                segs.append((_latex_flat_unicode(buf), 0))
+                buf = ""
+            grp, i = _read_tex_group(s, i + 1)
+            # Nested scripts inside a script are flattened (rare on slides, keeps output legible).
+            inner = _latex_flat_unicode(grp.replace("_", "").replace("^", ""))
+            segs.append((inner.replace("{", "").replace("}", ""), -1 if ch == "_" else 1))
+            continue
+        buf += ch
+        i += 1
+    if buf:
+        segs.append((_latex_flat_unicode(buf), 0))
+    out: list[tuple[str, int]] = []
+    for txt, bl in segs:
+        if bl == 0:
+            txt = txt.replace("{", "").replace("}", "")
+        if not txt:
+            continue
+        if out and out[-1][1] == bl:
+            out[-1] = (out[-1][0] + txt, bl)
+        else:
+            out.append((txt, bl))
+    return out
+
+
+def _pretty_math_unicode(expr: str | None) -> str:
+    """Flatten a LaTeX math expression into one Unicode string (for contexts without rich runs):
+    sub/superscripts use Unicode script characters when every character has one, else `_x` / `^x`."""
+    out = []
+    for t, bl in _latex_math_segments(expr):
+        if bl == 0:
+            out.append(t)
+            continue
+        table = _UNICODE_SUB if bl < 0 else _UNICODE_SUP
+        conv = t.translate(table)
+        if all(c != o or c.isspace() for c, o in zip(conv, t)):
+            out.append(conv)
+        else:
+            out.append(("_" if bl < 0 else "^") + (t if len(t) == 1 else "{" + t + "}"))
+    return "".join(out)
+
+
+def _text_has_inline_math(text: str | None) -> bool:
+    return bool(text) and bool(_INLINE_MATH_RE.search(str(text)))
+
+
+def _inline_math_segments(text: str) -> list[tuple[str, int]]:
+    """Split free text containing `$...$` spans into (text, baseline) segments."""
+    out: list[tuple[str, int]] = []
+    pos = 0
+    for m in _INLINE_MATH_RE.finditer(text):
+        if m.start() > pos:
+            out.append((text[pos : m.start()].replace(r"\$", "$"), 0))
+        out.extend(_latex_math_segments(m.group(1)))
+        pos = m.end()
+    if pos < len(text):
+        out.append((text[pos:].replace(r"\$", "$"), 0))
+    merged: list[tuple[str, int]] = []
+    for t, bl in out:
+        if merged and merged[-1][1] == bl:
+            merged[-1] = (merged[-1][0] + t, bl)
+        elif t:
+            merged.append((t, bl))
+    return merged
+
+
+def _render_inline_math_in_slide(slide: Any) -> int:
+    """Post-process every text run on a slide: turn `$...$` inline LaTeX into Unicode text with native
+    PowerPoint subscript/superscript runs (copying the original run formatting). Returns runs rewritten."""
+    import copy
+
+    rewritten = 0
+
+    def _frames() -> list[Any]:
+        frames: list[Any] = []
+        for sh in _iter_all_shapes(slide.shapes):
+            if getattr(sh, "has_text_frame", False) and sh.has_text_frame:
+                frames.append(sh.text_frame)
+            if getattr(sh, "has_table", False) and sh.has_table:
+                for row in sh.table.rows:
+                    for cell in row.cells:
+                        frames.append(cell.text_frame)
+        return frames
+
+    for tf in _frames():
+        for para in tf.paragraphs:
+            for run in list(para.runs):
+                txt = run.text or ""
+                if "$" not in txt or not _text_has_inline_math(txt):
+                    continue
+                segs = _inline_math_segments(txt)
+                if not segs:
+                    continue
+                base_r = run._r
+                anchor = base_r
+                run.text = segs[0][0]
+                if segs[0][1]:
+                    base_r.get_or_add_rPr().set("baseline", "-25000" if segs[0][1] < 0 else "30000")
+                for seg_text, bl in segs[1:]:
+                    new_r = copy.deepcopy(base_r)
+                    rpr = new_r.get_or_add_rPr()
+                    if bl:
+                        rpr.set("baseline", "-25000" if bl < 0 else "30000")
+                    elif "baseline" in rpr.attrib:
+                        del rpr.attrib["baseline"]
+                    t_el = new_r.find("{http://schemas.openxmlformats.org/drawingml/2006/main}t")
+                    if t_el is not None:
+                        t_el.text = seg_text
+                    anchor.addnext(new_r)
+                    anchor = new_r
+                rewritten += 1
+    return rewritten
 
 
 def _collect_sections(slides: list[dict[str, Any]]) -> list[str]:
@@ -114,6 +289,106 @@ def _collect_sections(slides: list[dict[str, Any]]) -> list[str]:
         if sec and sec not in seen:
             seen.append(sec)
     return seen[:5]
+
+
+_SECTION_PREFIX_RE = re.compile(r"^\s*(?:第?[一二三四五六七八九十\d]+[、.．章部分]\s*|PART\s*\d+\s*[:：.]?\s*|\d+\s*[.、]\s*)", re.IGNORECASE)
+
+
+def _norm_section_key(text: str | None) -> str:
+    return _SECTION_PREFIX_RE.sub("", str(text or "")).strip()
+
+
+def _match_toc_index(key: str | None, sections: list[str]) -> int | None:
+    k = _norm_section_key(key)
+    if not k:
+        return None
+    norm = [_norm_section_key(s) for s in sections]
+    for i, s in enumerate(norm):
+        if k == s:
+            return i
+    for i, s in enumerate(norm):
+        if s and (k in s or s in k):
+            return i
+    return None
+
+
+def _section_numbers(slides: list[dict[str, Any]], sections: list[str]) -> list[int]:
+    """Compute the chapter number shown in each slide's section badge.
+
+    Uses each slide's own `section` field (matched against TOC titles when possible), so the badge
+    advances with the content even when the IR has fewer explicit `section` divider slides than
+    TOC chapters. Back-matter slides (references / closing) keep the last chapter number."""
+    nums: list[int] = []
+    counter = 0
+    current: str | None = None
+    for s in slides:
+        layout = s.get("layout")
+        sec = (s.get("section") or "").strip()
+        if layout in ("cover", "toc", "references", "closing"):
+            nums.append(max(counter, 1))
+            continue
+        key = sec or (s.get("title") if layout == "section" else "")
+        if layout == "section" or (sec and sec != current):
+            idx = _match_toc_index(key, sections)
+            if idx is None and layout == "section":
+                idx = _match_toc_index(s.get("title"), sections)
+            counter = idx + 1 if idx is not None else counter + 1
+            current = sec or key
+        nums.append(max(counter, 1))
+    return nums
+
+
+# How faithfully each PPTX render mode reuses the real template (surfaced in build_report.json).
+_PPTX_MODE_FIDELITY = {
+    "clone_slides": "native",  # real template slides cloned; text/pictures replaced in place
+    "master_layouts": "native",  # real template masters/layouts; native placeholders filled
+    "template_backgrounds": "derived",  # NO usable .pptx: layout drawn by uni-slides on extracted colors/backgrounds
+}
+
+
+# ---------------------------------------------------------------------------------------------
+# Template-specific shape hints for the `clone_slides` engine.
+#
+# Several upstream templates need to be recognised by the exact names of their shapes (e.g. the
+# USTC header nav group is called "组合 5").  These names used to be hard-coded inline; they are
+# now collected here as defaults and can be extended/overridden per template via
+# `theme.json -> pptx.clone_hints` (same keys, list values), without touching renderer code.
+# ---------------------------------------------------------------------------------------------
+_CLONE_HINT_DEFAULTS: dict[str, tuple[str, ...]] = {
+    # Placeholder texts of header navigation tabs that get replaced by TOC chapter names.
+    "nav_placeholder_texts": ("导航一", "导航二", "导航三", "导航四", "导航五"),
+    # Shapes that hold a "page / total" counter.
+    "page_counter_shape_names": ("TextBox 59",),
+    # Cover-slide shapes that hold the main title.
+    "cover_title_shape_names": ("文本框 11",),
+    # Cover-slide shapes that hold the subtitle (only when their text says 副标题).
+    "cover_subtitle_shape_names": ("文本框 3",),
+    # Closing-slide shapes that hold the thank-you title.
+    "closing_title_shape_names": ("文本框 11", "标题 1"),
+    # Header navigation group kept as chrome when nav tabs are detected.
+    "header_nav_group_names": ("组合 5",),
+    # Bottom decoration group kept as chrome.
+    "footer_decor_group_names": ("组合 4",),
+    # Sample "hint" / caption text boxes on prototype content slides that must be cleared.
+    "sample_hint_shape_names": ("TextBox 39",),
+    "table_caption_shape_names": ("表注", "TextBox 39"),
+}
+_ACTIVE_CLONE_HINTS: dict[str, tuple[str, ...]] = dict(_CLONE_HINT_DEFAULTS)
+
+
+def _set_active_clone_hints(theme: dict[str, Any] | None) -> None:
+    """Merge `theme.json -> pptx.clone_hints` over the defaults for the current render."""
+    global _ACTIVE_CLONE_HINTS
+    merged = dict(_CLONE_HINT_DEFAULTS)
+    overrides = ((theme or {}).get("pptx") or {}).get("clone_hints") or {}
+    for k, v in overrides.items():
+        if isinstance(v, (list, tuple)):
+            merged[k] = tuple(str(x) for x in v)
+    _ACTIVE_CLONE_HINTS = merged
+
+
+def _hint(key: str) -> tuple[str, ...]:
+    return _ACTIVE_CLONE_HINTS.get(key, _CLONE_HINT_DEFAULTS.get(key, ()))
 
 
 def _render_formula_png(latex: str, cache_dir: Path) -> Path | None:
@@ -904,7 +1179,10 @@ def _populate_plain_body(
 
         symbols = fm.get("symbols", [])
         if symbols:
-            sym_bullets = [{"label": _pretty_math_unicode(s.get("symbol", "")), "text": s.get("meaning", "")} for s in symbols]
+            # Wrap symbols as inline math so the post-render pass emits native sub/superscript runs.
+            sym_bullets = [
+                {"label": f"${str(s.get('symbol', '')).strip().strip('$')}$", "text": s.get("meaning", "")} for s in symbols
+            ]
             # Strictly cap sym_h so it NEVER overlaps the bottom note!
             sym_h = max(0.40 * sc, (y + h) - cur_y - note_h - (0.06 * sc if note_h else 0.0))
             tb = slide.shapes.add_textbox(Inches(x), Inches(cur_y), Inches(w), Inches(sym_h))
@@ -2002,7 +2280,7 @@ def _is_slide_number_shape(sh: Any) -> bool:
 
 
 def _update_cloned_nav_and_page(slide: Any, page_idx: int, total: int, sections: list[str], sec_counter: int) -> None:
-    nav_labels = ("导航一", "导航二", "导航三", "导航四", "导航五")
+    nav_labels = _hint("nav_placeholder_texts")
     for sh in _iter_all_shapes(slide.shapes):
         if not sh.has_text_frame:
             continue
@@ -2013,7 +2291,7 @@ def _update_cloned_nav_and_page(slide: Any, page_idx: int, total: int, sections:
             if len(label) > 7:
                 label = label[:7]
             _replace_text_preserve_style(sh, label)
-        elif sh.name == "TextBox 59" or re.fullmatch(r"\d+\s*/\s*\d+", txt):
+        elif sh.name in _hint("page_counter_shape_names") or re.fullmatch(r"\d+\s*/\s*\d+", txt):
             _replace_text_preserve_style(sh, f"{page_idx + 1} / {total}")
         elif _is_slide_number_shape(sh):
             _replace_text_preserve_style(sh, str(page_idx + 1))
@@ -2158,7 +2436,7 @@ def _fill_cloned_cover(
             or "请输入标题" in txt
             or "请在此位置添加" in txt
             or "主题明确，重点突出" in txt
-            or (sh.name == "文本框 11" and not re.search(r"names|department|20\d\d|date|author", txt, re.IGNORECASE))
+            or (sh.name in _hint("cover_title_shape_names") and not re.search(r"names|department|20\d\d|date|author", txt, re.IGNORECASE))
             or txt.strip().lower() in ("title", "presentation title", "click to add title")
             or txt.strip().lower().startswith("presentation title")
         ):
@@ -2179,7 +2457,7 @@ def _fill_cloned_cover(
             or "用清楚的层级，组织内容与证据" in txt
             or txt.strip().lower() in ("subtitle", "sub-title", "click to add subtitle")
             or "course, event" in txt.lower()
-            or (sh.name == "文本框 3" and "副标题" in txt)
+            or (sh.name in _hint("cover_subtitle_shape_names") and "副标题" in txt)
         ):
             sub_str = f"{subtitle}  ·  指导教师：{advisor}" if (advisor and subtitle and not advisor_done) else subtitle
             sp = _replace_text_preserve_style(sh, sub_str, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=11.0 * scale, max_sz_pt=24.0 * scale)
@@ -2766,7 +3044,7 @@ def _fill_cloned_closing(
         w_pt = bw * 72.0
         h_pt = bh * 72.0
         low = txt.lower()
-        if any(k in low or k in txt for k in closing_kw) or sh.name in ("文本框 11", "标题 1"):
+        if any(k in low or k in txt for k in closing_kw) or sh.name in _hint("closing_title_shape_names"):
             if "指正" in txt and "感谢" not in txt and has_separate_sub:
                 # If subtitle box overlaps the title box above (e.g. HRBEU Slide 12), nudge cleanly below!
                 if title_box_used is not None and by < (title_box_used[1] + title_box_used[3] - 0.05):
@@ -2888,7 +3166,7 @@ def _prepare_cloned_content_chrome(
     sy = h_in / 7.5
     scale = max(0.45, min(2.25, min(sx, sy)))
 
-    nav_markers = ("导航一", "导航二", "导航三", "导航四", "导航五")
+    nav_markers = _hint("nav_placeholder_texts")
     has_ustc_nav = any(
         _safe_shape_type(sh) == MSO_SHAPE_TYPE.GROUP
         and ((sh.top or 0) / 914400.0) < 1.6 * sy
@@ -2984,10 +3262,10 @@ def _prepare_cloned_content_chrome(
         # Always preserve USTC header nav / bottom wave groups, header logos, bottom watermarks/bars, slide numbers
         if _is_slide_number_shape(sh):
             continue
-        if sh.name == "组合 5" and has_ustc_nav and t_in < 1.6 * sy and sh_in < 1.6 * sy:
+        if sh.name in _hint("header_nav_group_names") and has_ustc_nav and t_in < 1.6 * sy and sh_in < 1.6 * sy:
             _record_chrome_bounds(sh, l_in, t_in, sw_in, sh_in, txt)
             continue
-        if sh.name == "组合 4" and t_in > h_in - 2.0 * sy and sh_in < 1.8 * sy:
+        if sh.name in _hint("footer_decor_group_names") and t_in > h_in - 2.0 * sy and sh_in < 1.8 * sy:
             bottom_decor_top = min(bottom_decor_top, t_in)
             continue
         if st == MSO_SHAPE_TYPE.PICTURE and (t_in < 1.1 * sy or t_in > h_in - 2.0 * sy):
@@ -3188,13 +3466,16 @@ def _render_slide_cloned(
     # 5. Specialized USTC-style prototypes ONLY when the prototype actually carries USTC's named slots!
     if role == "figure" and "figure" in proto_map and (slide_ir.get("figure") or {}).get("takeaways"):
         fig_proto = get_proto("figure", 4)
+        # Named-slot prototype convention: some curated prototype decks name their editable shapes
+        # explicitly (左栏文本 / 右侧配图 / 卡片文本{i} / 阶段标题{i} / 阶段说明{i} / 节点{i} / 结论条文本 / 表注).
+        # A template that follows this naming gets precise slot filling; others use geometric fallbacks.
         is_ustc_fig = any(sh.name in ("左栏文本", "右侧配图") or (sh.has_text_frame and "要点小标题" in sh.text_frame.text) for sh in fig_proto.shapes)
         if is_ustc_fig:
             fig = slide_ir["figure"]
             slide = _clone_slide(prs, fig_proto)
             _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
             for sh in slide.shapes:
-                if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
+                if sh.name in _hint("sample_hint_shape_names") or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
                     _replace_text_preserve_style(sh, title)
             img_p = (
                 render_chart_png(fig["chart"], theme, cache_dir, f"s{idx+1}_fig")
@@ -3219,7 +3500,7 @@ def _render_slide_cloned(
             slide = _clone_slide(prs, cards_proto)
             _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
             for sh in slide.shapes:
-                if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
+                if sh.name in _hint("sample_hint_shape_names") or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
                     _replace_text_preserve_style(sh, title)
             for c_i in range(3):
                 if c_i < len(cards):
@@ -3255,7 +3536,7 @@ def _render_slide_cloned(
             slide = _clone_slide(prs, tl_proto)
             _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
             for sh in slide.shapes:
-                if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
+                if sh.name in _hint("sample_hint_shape_names") or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
                     _replace_text_preserve_style(sh, title)
             for st_i in range(4):
                 if st_i < len(steps):
@@ -3275,14 +3556,14 @@ def _render_slide_cloned(
     if role == "table" and "table" in proto_map:
         tbl_proto = get_proto("table", 9)
         is_dedicated_table_proto = any(
-            sh.name in ("表注", "TextBox 39") or (sh.has_text_frame and "表注示例" in sh.text_frame.text)
+            sh.name in _hint("table_caption_shape_names") or (sh.has_text_frame and "表注示例" in sh.text_frame.text)
             for sh in tbl_proto.shapes
         )
         if is_dedicated_table_proto:
             slide = _clone_slide(prs, tbl_proto)
             _update_cloned_nav_and_page(slide, idx, total, sections, sec_counter)
             for sh in slide.shapes:
-                if sh.name == "TextBox 39" or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
+                if sh.name in _hint("sample_hint_shape_names") or (sh.has_text_frame and sh.text_frame.text.strip().startswith("【")):
                     _replace_text_preserve_style(sh, title)
             tbl_spec = slide_ir.get("table") or {}
             tbl_box = (0.95, 1.72, 11.43, 3.50)
@@ -3290,7 +3571,7 @@ def _render_slide_cloned(
                 if sh.has_table:
                     tbl_box = (sh.left / 914400.0, sh.top / 914400.0, sh.width / 914400.0, sh.height / 914400.0)
                     _remove_shape(sh)
-                elif sh.name == "表注" or (sh.has_text_frame and "表注示例" in sh.text_frame.text):
+                elif sh.name in _hint("table_caption_shape_names") or (sh.has_text_frame and "表注示例" in sh.text_frame.text):
                     cap_parts = [tbl_spec.get("caption", "")]
                     if slide_ir.get("callout"):
                         co = slide_ir["callout"]
@@ -3571,7 +3852,10 @@ def render_pptx(
     meta = ir_data.get("meta", {})
     slides_ir = ir_data.get("slides", [])
     sections = _collect_sections(slides_ir)
+    section_numbers = _section_numbers(slides_ir, sections)
     total = len(slides_ir)
+    _set_active_clone_hints(theme)
+    inline_math_runs = 0
 
     tpl_path_str = theme.get("_meta", {}).get("resolved_pptx_template")
     has_tpl = bool(tpl_path_str and Path(tpl_path_str).exists())
@@ -3584,11 +3868,8 @@ def render_pptx(
         orig_slides = list(prs.slides)
         orig_count = len(orig_slides)
         proto_map = pptx_cfg.get("prototype_slides") or {}
-        sec_counter = 0
         header_title_tracker: list[tuple[Any, float]] = []
         for idx, slide_ir in enumerate(slides_ir):
-            if slide_ir.get("layout") == "section":
-                sec_counter += 1
             slide = _render_slide_cloned(
                 prs,
                 orig_slides,
@@ -3596,7 +3877,7 @@ def render_pptx(
                 slide_ir,
                 idx,
                 total,
-                sec_counter,
+                section_numbers[idx],
                 sections,
                 meta,
                 theme,
@@ -3604,6 +3885,7 @@ def render_pptx(
                 cache_dir,
                 header_title_tracker=header_title_tracker,
             )
+            inline_math_runs += _render_inline_math_in_slide(slide)
             _add_speaker_notes(slide, slide_ir)
         # Harmonize deck-wide inner-slide header titles so consecutive slides keep a consistent heading size
         if len(header_title_tracker) >= 2:
@@ -3673,6 +3955,7 @@ def render_pptx(
                 orig_cover_slide=orig_cover if slide_ir.get("layout") == "cover" else None,
                 resolved_layout_map=resolved_layout_map,
             )
+            inline_math_runs += _render_inline_math_in_slide(slide)
             _add_speaker_notes(slide, slide_ir)
         _clear_existing_slides(prs, count=orig_count)
 
@@ -3686,6 +3969,7 @@ def render_pptx(
         blank_layout = prs.slide_layouts[6] if len(prs.slide_layouts) > 6 else prs.slide_layouts[-1]
         for idx, slide_ir in enumerate(slides_ir):
             slide = _render_slide_fallback(prs, blank_layout, slide_ir, idx, total, meta, theme, ir_dir, cache_dir)
+            inline_math_runs += _render_inline_math_in_slide(slide)
             _add_speaker_notes(slide, slide_ir)
 
     prs.save(str(out_path))
@@ -3703,6 +3987,8 @@ def render_pptx(
         "format": "pptx",
         "mode": mode,
         "source_template": tpl_path_str if has_tpl else None,
+        "fidelity": _PPTX_MODE_FIDELITY.get(mode, "unknown"),
+        "inline_math_runs": inline_math_runs,
         "output_path": str(out_path),
         "size_bytes": out_path.stat().st_size,
         "audit": audit,
