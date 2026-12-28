@@ -501,31 +501,52 @@ def _configure_cjk_matplotlib_font() -> None:
     matplotlib.rcParams["axes.unicode_minus"] = False
 
 
-def render_chart_png(chart: dict[str, Any], theme: dict[str, Any], out_dir: Path, name_hint: str = "chart") -> Path:
-    """Render a declarative chart spec into a high-DPI PNG styled with university theme colors."""
+def render_chart_png(
+    chart: dict[str, Any],
+    theme: dict[str, Any],
+    out_dir: Path,
+    name_hint: str = "chart",
+    dark_bg: bool = False,
+) -> Path:
+    """Render a declarative chart spec into a high-DPI PNG styled with theme colors."""
     _configure_cjk_matplotlib_font()
     import matplotlib.pyplot as plt
 
     out_dir.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha1(json.dumps(chart, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:8]
-    out_path = out_dir / f"{name_hint}_{digest}.png"
+    out_path = out_dir / f"{name_hint}_{'dark_' if dark_bg else ''}{digest}.png"
 
     colors = theme["colors"]
-    palette = [
-        colors["primary"],
-        colors["accent"],
-        colors["secondary"],
-        mix_hex(colors["primary"], "#2E7D6B", 0.55),
-        colors["muted"],
-    ]
+    if dark_bg:
+        fig_bg = "#132238"
+        ax_bg = "#132238"
+        text_fg = "#F1F5F9"
+        muted_fg = "#CBD5E1"
+        title_fg = "#FFFFFF"
+        border_fg = "#475569"
+        palette = ["#38BDF8", "#FBBF24", "#34D399", "#A78BFA", "#FB7185"]
+    else:
+        fig_bg = "#FFFFFF"
+        ax_bg = "#FFFFFF"
+        text_fg = colors["text"]
+        muted_fg = colors["muted"]
+        title_fg = colors["primary_dark"]
+        border_fg = colors["border"]
+        palette = [
+            colors["primary"],
+            colors["accent"],
+            colors["secondary"],
+            mix_hex(colors["primary"], "#2E7D6B", 0.55),
+            colors["muted"],
+        ]
 
     chart_type = chart.get("type", "bar")
     labels = chart.get("labels", [])
     series = chart.get("series", [])
 
     fig, ax = plt.subplots(figsize=(7.6, 4.4), dpi=240)
-    fig.patch.set_facecolor("#FFFFFF")
-    ax.set_facecolor("#FFFFFF")
+    fig.patch.set_facecolor(fig_bg)
+    ax.set_facecolor(ax_bg)
 
     x_positions = list(range(len(labels)))
     n_series = max(1, len(series))
@@ -548,10 +569,10 @@ def render_chart_png(chart: dict[str, Any], theme: dict[str, Any], out_dir: Path
                     ha="center",
                     va="bottom",
                     fontsize=8.5,
-                    color=colors["text"],
+                    color=text_fg,
                 )
         ax.set_xticks(x_positions)
-        ax.set_xticklabels(labels, fontsize=10, color=colors["text"])
+        ax.set_xticklabels(labels, fontsize=10, color=text_fg)
     elif chart_type == "horizontal_bar":
         total_h = 0.72
         bar_h = total_h / n_series
@@ -570,10 +591,10 @@ def render_chart_png(chart: dict[str, Any], theme: dict[str, Any], out_dir: Path
                     ha="left",
                     va="center",
                     fontsize=8.5,
-                    color=colors["text"],
+                    color=text_fg,
                 )
         ax.set_yticks(x_positions)
-        ax.set_yticklabels(labels, fontsize=10, color=colors["text"])
+        ax.set_yticklabels(labels, fontsize=10, color=text_fg)
         ax.invert_yaxis()
     elif chart_type == "line":
         markers = ["o", "s", "^", "D", "v"]
@@ -597,17 +618,17 @@ def render_chart_png(chart: dict[str, Any], theme: dict[str, Any], out_dir: Path
                     textcoords="offset points",
                     ha="center",
                     fontsize=8.5,
-                    color=colors["text"],
+                    color=text_fg,
                 )
         ax.set_xticks(x_positions)
-        ax.set_xticklabels(labels, fontsize=10, color=colors["text"])
+        ax.set_xticklabels(labels, fontsize=10, color=text_fg)
 
-    ax.grid(axis="x" if chart_type == "horizontal_bar" else "y", linestyle="--", alpha=0.35, color=colors["muted"], zorder=0)
+    ax.grid(axis="x" if chart_type == "horizontal_bar" else "y", linestyle="--", alpha=0.35, color=muted_fg, zorder=0)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_color(colors["border"])
-    ax.spines["bottom"].set_color(colors["border"])
-    ax.tick_params(colors=colors["muted"])
+    ax.spines["left"].set_color(border_fg)
+    ax.spines["bottom"].set_color(border_fg)
+    ax.tick_params(colors=muted_fg)
 
     has_legend = len(series) > 1 or (len(series) == 1 and bool(series[0].get("name")))
     if chart.get("title"):
@@ -615,21 +636,24 @@ def render_chart_png(chart: dict[str, Any], theme: dict[str, Any], out_dir: Path
             chart["title"],
             fontsize=12.5,
             fontweight="bold",
-            color=colors["primary_dark"],
+            color=title_fg,
             pad=28 if has_legend else 12,
         )
     if chart.get("x_label"):
-        ax.set_xlabel(chart["x_label"], fontsize=10, color=colors["muted"], labelpad=6)
+        ax.set_xlabel(chart["x_label"], fontsize=10, color=muted_fg, labelpad=6)
     if chart.get("y_label"):
-        ax.set_ylabel(chart["y_label"], fontsize=10, color=colors["muted"], labelpad=6)
+        ax.set_ylabel(chart["y_label"], fontsize=10, color=muted_fg, labelpad=6)
     if has_legend:
-        ax.legend(
+        leg = ax.legend(
             frameon=False,
             fontsize=9.5,
             loc="lower center",
             bbox_to_anchor=(0.5, 1.01),
             ncol=min(len(series), 4),
         )
+        if dark_bg and leg is not None:
+            for t in leg.get_texts():
+                t.set_color(text_fg)
 
     # Add headroom for value labels
     if chart_type != "horizontal_bar":
@@ -642,7 +666,7 @@ def render_chart_png(chart: dict[str, Any], theme: dict[str, Any], out_dir: Path
         ax.set_xlim(xmin, xmax + span * 0.16)
 
     fig.tight_layout()
-    fig.savefig(out_path, dpi=240, bbox_inches="tight", facecolor="#FFFFFF")
+    fig.savefig(out_path, dpi=240, bbox_inches="tight", facecolor=fig_bg)
     plt.close(fig)
     return out_path
 

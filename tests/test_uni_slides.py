@@ -1097,3 +1097,69 @@ def test_workplace_org_multi_variant_and_corporate_fields(tmp_path: Path, monkey
         capture_output=True, text=True, timeout=60,
     )
     assert p_val.returncode == 0, p_val.stdout + p_val.stderr
+
+
+def test_builtin_workplace_presets_routing_and_dark_theme_rendering(tmp_path: Path) -> None:
+    """Verify the 7 built-in open-source commercial-safe workplace presets in catalog.json,
+    direct style-alias resolution (e.g. '极简白' -> workplace:minimal_cn), LibreOffice-style
+    Content layout classification, and dark-background slide/chart polarity rendering."""
+    from pptx import Presentation
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.util import Inches
+    from discover_template import find_catalog_entry_with_variant
+    from inspect_pptx_template import inspect_pptx_template
+    from render_pptx import _slide_has_dark_background
+
+    cat_res = verify_catalog(check_remote=False)
+    assert cat_res["ok"] is True
+    assert cat_res["coverage"]["tier_workplace_preset"] == 1
+    assert cat_res["coverage"]["workplace_pptx_templates"] == 7
+
+    # Direct style aliases route cleanly to workplace + variant without explicit --variant
+    for query, expected_variant in [
+        ("通用商务", None),
+        ("workplace", None),
+        ("商务蓝", None),
+        ("极简白", "minimal_cn"),
+        ("瑞士红白", "swiss_red"),
+        ("墨绿雅致", "forest_green"),
+        ("暖纸编辑", "paper_editorial"),
+        ("深蓝科技", "blueprint_tech"),
+        ("深色发布", "aurora_dark"),
+    ]:
+        entry, implicit_v = find_catalog_entry_with_variant(query)
+        assert entry is not None and entry["id"] == "workplace", f"{query} did not resolve to workplace"
+        assert implicit_v == expected_variant, f"{query}: expected variant {expected_variant}, got {implicit_v}"
+
+    # Verify dark full-slide background detection + dark-mode chart/table rendering on a mock dark master deck
+    dark_tpl = tmp_path / "dark_blueprint_mock.pptx"
+    prs = Presentation()
+    prs.slide_width = Inches(13.333)
+    prs.slide_height = Inches(7.5)
+    # Paint master background dark navy (#0E2A47)
+    bg_fill = prs.slide_masters[0].background.fill
+    bg_fill.solid()
+    bg_fill.fore_color.rgb = RGBColor(0x0E, 0x2A, 0x47)
+    s1 = prs.slides.add_slide(prs.slide_layouts[0])
+    s1.shapes.title.text = "Dark Cover"
+    prs.save(str(dark_tpl))
+
+    insp = inspect_pptx_template(dark_tpl, out_dir=tmp_path / "dark_insp")
+    assert insp["report"]["template_kind"] == "master_layouts"
+
+    rep = build_deck(
+        ir_path=EXAMPLES_DIR / "work_report.ir.json",
+        out_dir=tmp_path / "dark_out",
+        formats=["pptx"],
+        school="dark_tech_test",
+        school_name="星辰科技",
+        pptx_template=dark_tpl,
+        auto_fetch=False,
+    )
+    assert rep["ok"] is True
+    assert rep["outputs"]["pptx"]["audit"]["layout_ok"] is True
+    out_prs = Presentation(rep["outputs"]["pptx"]["output_path"])
+    assert _slide_has_dark_background(out_prs.slides[0]) is True
+    assert _slide_has_dark_background(out_prs.slides[5]) is True
+

@@ -3620,6 +3620,168 @@
       ],
       "sources": {},
       "pptx_availability": "intranet_only"
+    },
+    {
+      "id": "workplace",
+      "name_zh": "通用职场商务",
+      "name_en": "Workplace & Business Presets",
+      "short_name": "WORK",
+      "tier": "workplace_preset",
+      "org_type": "workplace",
+      "primary_color": "#0A3D91",
+      "aliases": [
+        "通用商务",
+        "职场商务",
+        "商务模板",
+        "职场模板",
+        "通用职场",
+        "工作汇报",
+        "企业通用",
+        "通用企业",
+        "商业汇报",
+        "business",
+        "corporate",
+        "workplace",
+        "biz",
+        "enterprise"
+      ],
+      "sources": {
+        "pptx": {
+          "url": "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/workplace_fjord_blue.pptx",
+          "variant_id": "corporate_blue",
+          "label": "商务蓝 · 通用工作汇报 (CC0-1.0)",
+          "aliases": [
+            "商务蓝",
+            "fjord",
+            "corporate_blue",
+            "blue",
+            "default",
+            "默认",
+            "工作汇报",
+            "季度汇报",
+            "周报"
+          ],
+          "license": "CC0-1.0",
+          "upstream": "MadsDyrmann/Libreoffice_templates (Fjord.otp)"
+        },
+        "pptx_variants": [
+          {
+            "id": "minimal_cn",
+            "label": "极简白 · 咨询复盘高级风 (MIT)",
+            "aliases": [
+              "极简白",
+              "极简风",
+              "简约白",
+              "简约高级",
+              "minimal",
+              "minimal_cn",
+              "minimal_elegant",
+              "咨询",
+              "复盘"
+            ],
+            "repo": "sky-awe/minimal-elegant-ppt-skill",
+            "branch": "main",
+            "raw_file": "skills/minimal-elegant-ppt/assets/template.pptx",
+            "license": "MIT"
+          },
+          {
+            "id": "swiss_red",
+            "label": "瑞士红白 · 正式年度汇报 (CC0-1.0)",
+            "aliases": [
+              "瑞士红白",
+              "红白",
+              "正式红",
+              "国企红",
+              "政务红",
+              "年度汇报",
+              "swiss",
+              "swiss_red",
+              "red",
+              "executive"
+            ],
+            "url": "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/workplace_swiss_red.pptx",
+            "license": "CC0-1.0",
+            "upstream": "MadsDyrmann/Libreoffice_templates (Swiss.otp)"
+          },
+          {
+            "id": "forest_green",
+            "label": "墨绿雅致 · 金融研究咨询 (CC0-1.0)",
+            "aliases": [
+              "墨绿雅致",
+              "墨绿",
+              "森绿",
+              "研报",
+              "金融咨询",
+              "forest",
+              "forest_green",
+              "green",
+              "editorial"
+            ],
+            "url": "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/workplace_forest_green.pptx",
+            "license": "CC0-1.0",
+            "upstream": "MadsDyrmann/Libreoffice_templates (Forest.otp)"
+          },
+          {
+            "id": "paper_editorial",
+            "label": "暖纸编辑 · 复盘内训分享 (CC0-1.0)",
+            "aliases": [
+              "暖纸编辑",
+              "暖白",
+              "纸感",
+              "米白",
+              "复盘培训",
+              "内训",
+              "paper",
+              "paper_editorial",
+              "warm",
+              "training"
+            ],
+            "url": "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/workplace_paper_editorial.pptx",
+            "license": "CC0-1.0",
+            "upstream": "MadsDyrmann/Libreoffice_templates (Paper.otp)"
+          },
+          {
+            "id": "blueprint_tech",
+            "label": "深蓝工程 · 技术架构评审 (CC0-1.0)",
+            "aliases": [
+              "深蓝工程",
+              "深蓝科技",
+              "科技蓝",
+              "工程蓝图",
+              "蓝图",
+              "技术架构",
+              "blueprint",
+              "blueprint_tech",
+              "tech",
+              "engineering"
+            ],
+            "url": "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/workplace_blueprint_tech.pptx",
+            "license": "CC0-1.0",
+            "upstream": "MadsDyrmann/Libreoffice_templates (Blueprint.otp)"
+          },
+          {
+            "id": "aurora_dark",
+            "label": "深色发布 · 产品推介路演 (CC0-1.0)",
+            "aliases": [
+              "深色发布",
+              "极光暗色",
+              "深色",
+              "暗色",
+              "发布会",
+              "产品路演",
+              "aurora",
+              "aurora_dark",
+              "dark",
+              "pitch",
+              "keynote"
+            ],
+            "url": "https://github.com/lalalalulu2/uni-slides/releases/download/template-assets/workplace_aurora_dark.pptx",
+            "license": "CC0-1.0",
+            "upstream": "MadsDyrmann/Libreoffice_templates (Aurora.otp)"
+          }
+        ]
+      },
+      "pptx_availability": "public"
     }
   ]
 }

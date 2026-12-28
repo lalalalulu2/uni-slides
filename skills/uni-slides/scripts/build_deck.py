@@ -177,7 +177,7 @@ def build_deck(
             )
             effective_school = discovery_report["school_id"]
             resolved_variant_id = discovery_report.get("selected_variant")
-        elif variant and effective_school != "generic-academic":
+        elif effective_school != "generic-academic":
             discovery_report = ensure_school_templates(
                 school_query=effective_school,
                 formats=formats,

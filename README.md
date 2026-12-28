@@ -6,10 +6,10 @@
 
 [![CI & Catalog Health](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml/badge.svg)](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml)
 [![985 Coverage](https://img.shields.io/badge/985%20覆盖-37%2F39%20(94.9%25)-660874.svg)](./docs/UNIVERSITIES.md)
-[![Public Templates](https://img.shields.io/badge/公开直用-114%2F152%20所高校-00693E.svg)](./docs/UNIVERSITIES.md)
+[![Public Templates](https://img.shields.io/badge/公开直用-114%20高校%20%2B%207%20职场开源模板-00693E.svg)](./docs/UNIVERSITIES.md)
 [![114-School Audited](https://img.shields.io/badge/114%20校压测-0%20崩溃%20·%20自动防重叠-0A7E8C.svg)](#audit-quality)
 [![Formats](https://img.shields.io/badge/格式-PPTX%20%C2%B7%20HTML%20%C2%B7%20LaTeX-1B4F9C.svg)](#quickstart)
-[![Skill Size](https://img.shields.io/badge/Skill%20体积-~625%20KB-E67E22.svg)](#architecture)
+[![Skill Size](https://img.shields.io/badge/Skill%20体积-~645%20KB-E67E22.svg)](#architecture)
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-社区认可-1E88E5.svg)](https://linux.do/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
@@ -57,6 +57,10 @@ npx skills add lalalalulu2/uni-slides
 
 ![6 所核心高校真实模板公式与内页效果](./docs/assets/showcase_inner.png)
 
+**工作单位开箱即用：7 套内置真实开源可商用职场模板**（CC0-1.0 / MIT 协议、零水印、自动适配浅色与深色暗黑图表/表格，零几何警告）：
+
+![7 套内置开源可商用职场模板真实渲染效果](./docs/assets/showcase_workplace.png)
+
 <a id="audit-quality"></a>
 > **🔬 114 所公开 `.pptx` 全量真实压测背书（`v0.4.0`）**：
 > 我们用同一份 12 页毕业论文答辩大纲，对目录内全部 **114 所公开 `.pptx` 高校**逐一执行了渲染与几何碰撞/越界巡检（`audit_pptx`）+ LibreOffice 视觉核验：**114/114 零崩溃、零空白页、零漏封面/目录/内页**（99/114 零几何警告纯净通过），并自动规避各校母版侧边校徽栏、右上角校徽、多母版坐标漂移与深色底图文字反白问题。
@@ -71,7 +75,7 @@ npx skills add lalalalulu2/uni-slides
 | **论文直抽与真实性** | 喂 PDF/Word 常丢图丢表，甚至瞎编实验数字 | **内置 `extract_source.py` 一键抽取论文 PDF / `.docx` / `.md`** 中的真实高清实验图、原生表格、LaTeX 公式与参考文献 |
 | **排版防重叠保证** | 换个模板就文字压校徽、越界裁切 | **114 所公开 `.pptx` 全量实测 + 内置几何重叠/越界自动巡检（`audit_pptx`）**，自动避让校徽与侧边栏 |
 | **输出格式** | 往往只支持在线预览或收费导出 PPT | **一次写稿，自由输出 PPTX / HTML（离线单文件）/ LaTeX（Overleaf 压缩包）** |
-| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~625 KB**（只存地址索引），用哪所学校/单位才按需拉取或本地缓存哪所 |
+| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~645 KB**（只存地址索引），用哪所学校/单位才按需拉取或本地缓存哪所 |
 
 ---
 
@@ -93,7 +97,7 @@ npx skills add lalalalulu2/uni-slides
 git clone https://github.com/lalalalulu2/uni-slides.git
 cd uni-slides
 ./scripts/install_skill.sh antigravity        # 安装到 Antigravity (~/.gemini/config/skills/uni-slides)
-./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（~625 KB，可脱离仓库使用）
+./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（~645 KB，可脱离仓库使用）
 ./scripts/install_skill.sh claude             # 安装到 Claude Code (~/.claude/skills/uni-slides)
 ./scripts/install_skill.sh all                # 同时安装到 Antigravity / Claude Code / Codex
 ```
@@ -108,8 +112,9 @@ cd uni-slides
   > “把这份 Markdown 笔记做成 **武汉大学** 的 **HTML** 演示文稿，保留所有 LaTeX 公式，方便我离线用浏览器直接放。”
 - 📐 **学术研讨 / 顶会报告（`LaTeX Beamer`）**
   > “基于这份实验记录做一份 **清华大学** 的 **LaTeX Beamer** 汇报，打包成能直接上传 Overleaf 编译的压缩包。”
-- 🏢 **工作单位 / 企业 / 政企部门汇报（同样 0 AI 味！）**
-  > “帮我把这份 `./q4_review.docx` 做成 **星辰科技** 的 **PPTX** 季度工作汇报（第一次把公司/部门 `.pptx` 模板发给 Agent 一次即可永久记住，同一单位还支持按用途保存多套模板如 `周报版` / `年终总结` / `对外方案`，自动填充主讲人/部门/日期，告别答辩措辞！）”
+- 🏢 **工作单位 / 企业 / 政企部门汇报（开箱即用 7 套开源商用模板 + 支持上传单位模板永久记住）**
+  - **手头没模板直接用内置 7 套**：> “帮我把这份 `./q4_review.docx` 用内置的 **极简白**（或 **商务蓝 / 瑞士红白 / 墨绿雅致 / 暖纸编辑 / 深蓝工程 / 深色发布**）模板做成 **PPTX** 季度工作汇报，主讲人张明远，所属部门基础架构部。”
+  - **用自己公司的真实模板**：> “把这份公司模板存为 **星辰科技** 的 **年终总结** 模板（同一单位支持按用途保存多套如 `周报版` / `年终总结` / `对外方案`），以后只需报单位名即可直接生成无 AI 味的 PPTX 与离线 HTML！”
 - 🔒 **如果你的学校只在校园内网发模板**
   > 直接说校名即可，Agent 不会瞎造假模板，而是提示你把本校 `.pptx` 发它一次——发完自动永久缓存到本地，以后只报校名就能直接出 **PPTX + HTML** 两种格式！
 
@@ -142,6 +147,24 @@ cd uni-slides
 
 ---
 
+## 🏢 工作单位内置 7 套免费可商用开源模板（CC0-1.0 / MIT · 零水印）
+
+手头暂时没有本单位 `.pptx` 模板的职场用户，直接报风格名或 `--org workplace --variant <风格>` 即可按需拉取缓存（Skill 体积依然零膨胀），**全部支持商业与工作汇报使用**，且同样支持一键输出 **PPTX + 离线 HTML**：
+
+| 风格名称 | 调用参数（任选其一） | 推荐职场场景 | 视觉特征 | 开源协议与真实来源 |
+| --- | --- | --- | --- | --- |
+| **商务蓝**（默认） | `--org workplace` / `--org 商务蓝` | 日常工作汇报、周月报、季度总结 | 纯白内页 + 商务深蓝几何色块 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Fjord) |
+| **极简白** | `--org 极简白` / `--variant minimal_cn` | 高管述职、咨询复盘、方案汇报 | 12 页中文原生极简白 + 墨绿深灰 | MIT (`sky-awe/minimal-elegant-ppt-skill`) |
+| **瑞士红白** | `--org 瑞士红白` / `--variant swiss_red` | 年度述职、战略规划、正式/国企汇报 | 国际瑞士网格 + 醒目正红章节页 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Swiss) |
+| **墨绿雅致** | `--org 墨绿雅致` / `--variant forest_green` | 金融/研究/咨询/医疗/ESG 报告 | 深墨绿金线封面 + 暖米白内页 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Forest) |
+| **暖纸编辑** | `--org 暖纸编辑` / `--variant paper_editorial` | 项目复盘、用户研究、内部培训分享 | 柔和纸感米白底 + 陶土红点缀 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Paper) |
+| **深蓝工程** | `--org 深蓝科技` / `--variant blueprint_tech` | 技术架构评审、研发方案、工程制造 | 深蓝工程蓝图网格 + 自动暗黑图表/表格 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Blueprint) |
+| **深色发布** | `--org 深色发布` / `--variant aurora_dark` | 产品推介（Pitch）、对外路演、发布会 | 暗夜极光大屏投影 + 自动暗黑图表/表格 | CC0-1.0 (`MadsDyrmann/Libreoffice_templates` Aurora) |
+
+> 有公司/部门专属 `.pptx` 模板时，直接发给 Agent 一次并加上 `--save-org`（配合 `--variant` 支持一单位存多套），后续只报单位名即可永久复用本单位真实母版！
+
+---
+
 <a id="architecture"></a>
 ## 🛠️ 进阶用法与技术原理
 
@@ -161,7 +184,15 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --out ./fdu_thesis_defense
 # 可选切换同校其他风格（如复旦校园实景大图版）：追加 --variant campus_photo
 
-# 2. 工作单位 / 企业 / 内网高校：导入一次真实 .pptx 并永久记住（支持同一单位按 --variant 存多套用途模板，同时自动解锁 PPTX + HTML）
+# 2. 工作单位开箱即用内置 7 套开源商用模板（无需自备模板，直接报风格名或 --org workplace --variant）
+uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
+  --ir ~/.gemini/config/skills/uni-slides/examples/work_report.ir.json \
+  --org "极简白" \
+  --formats pptx,html \
+  --out ./workplace_minimal_report
+# 也支持 --org workplace --variant 商务蓝 / 瑞士红白 / 墨绿雅致 / 暖纸编辑 / 深蓝科技 / 深色发布
+
+# 3. 工作单位 / 企业 / 内网高校：导入一次真实 .pptx 并永久记住（支持同一单位按 --variant 存多套用途模板，同时自动解锁 PPTX + HTML）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --ir ~/.gemini/config/skills/uni-slides/examples/work_report.ir.json \
   --org "星辰科技" \
@@ -173,7 +204,7 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
 # 以后只需报单位名 + 可选风格即可直接复用，无需再次上传模板：
 # --org "星辰科技" --variant "年终总结"
 
-# 3. 查看全部 152 所高校索引 / 远程验活全部上游链接
+# 4. 查看全部 152 所高校 + 职场预设索引 / 远程验活全部上游链接
 uv run ~/.gemini/config/skills/uni-slides/scripts/discover_template.py --list-catalog
 uv run ~/.gemini/config/skills/uni-slides/scripts/verify_catalog.py --check-remote
 ```
@@ -181,7 +212,7 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/verify_catalog.py --check-remo
 </details>
 
 <details>
-<summary><b>为什么收录 152 所高校 + 工作单位适配却只有 ~625 KB？（架构说明）</b></summary>
+<summary><b>为什么收录 152 所高校 + 工作单位适配却只有 ~645 KB？（架构说明）</b></summary>
 
 - **零二进制只读 Skill**：Skill 本体仅包含内嵌 PEP 723 依赖的 Python 脚本、IR 规范与 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 地址索引，不打包任何 `.pptx` / 图片 / `.sty`；
 - **按需懒加载缓存**：首次指定某所高校时，才把该校单个模板拉取到 `~/.cache/uni-slides/`（支持 `UNI_SLIDES_CACHE_DIR` 自定义），对高校官网几百 MB 的 ZIP / RAR 大包自动采用 **HTTP 206 Range 单文件提取**，无需整包下载；
@@ -219,4 +250,4 @@ uv run pytest -v
 
 ---
 
-<sub>**版权与合规说明**：本仓库代码遵循 [MIT License](./LICENSE)。各高校官方校徽、校名标准字与专有视觉识别资产版权归属对应高校所有，上游开源模板遵循各自原仓库许可协议，仅限教学科研与非商业学术汇报使用。</sub>
+<sub>**版权与合规说明**：本仓库代码遵循 [MIT License](./LICENSE)。各高校官方校徽、校名标准字与专有视觉识别资产版权归属对应高校所有，高校开源模板遵循各自原仓库许可协议，仅限教学科研与非商业学术汇报使用；内置 7 套通用职场模板来源于 [MadsDyrmann/Libreoffice_templates](https://github.com/MadsDyrmann/Libreoffice_templates)（CC0-1.0 公共领域）与 [sky-awe/minimal-elegant-ppt-skill](https://github.com/sky-awe/minimal-elegant-ppt-skill)（MIT 协议），无第三方水印，可自由用于日常工作汇报与商业演示。</sub>

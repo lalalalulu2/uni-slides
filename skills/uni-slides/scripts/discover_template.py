@@ -85,6 +85,40 @@ def find_catalog_entry(query: str) -> dict[str, Any] | None:
     return None
 
 
+def find_catalog_entry_with_variant(query: str) -> tuple[dict[str, Any] | None, str | None]:
+    """Resolve a university/org query to (catalog_entry, implicit_variant_id).
+    Supports direct workplace preset style names like '极简白', '瑞士红白', '深蓝工程', '墨绿雅致',
+    '暖纸编辑', '深色发布', or '商务蓝' without requiring '--org workplace --variant ...'."""
+    hit = find_catalog_entry(query)
+    if hit is not None:
+        return hit, None
+    q = query.strip().lower()
+    if not q:
+        return None, None
+    for entry in _load_catalog():
+        if entry.get("tier") != "workplace_preset" and entry.get("org_type") != "workplace":
+            continue
+        sources = entry.get("sources") or {}
+        default_spec = sources.get("pptx")
+        if isinstance(default_spec, dict):
+            def_cands = [
+                default_spec.get("variant_id") or "",
+                default_spec.get("label") or "",
+                *(default_spec.get("aliases") or []),
+            ]
+            if any(q == str(c).strip().lower() for c in def_cands if c):
+                return entry, None
+        for vspec in sources.get("pptx_variants") or []:
+            v_cands = [
+                vspec.get("id") or "",
+                vspec.get("label") or "",
+                *(vspec.get("aliases") or []),
+            ]
+            if any(q == str(c).strip().lower() for c in v_cands if c):
+                return entry, vspec.get("id")
+    return None, None
+
+
 def _curl_download(url: str, dest: Path, timeout: int = 30, referer: str | None = None) -> bool:
     dest.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["curl", "-fsSL", "--max-time", str(timeout), "--retry", "2", "--retry-delay", "1", "--retry-all-errors"]
@@ -1414,8 +1448,8 @@ def _make_intranet_prompt(name_zh: str, fmt: str, available_formats: list[str], 
         return (
             f"尚未缓存「{name_zh}」的单位模板（企业/部门/机构模板通常为内部专有）。"
             f"请直接把 {name_zh} 的官方 .pptx 模板发给我一次，我将原位套用并永久缓存到本机"
-            f"（支持同一单位按用途保存多套模板，如周报版/年终总结版/方案版），"
-            f"以后只需报单位名即可直接生成无 AI 味的 PPTX 与离线 HTML！"
+            f"（支持同一单位按用途保存多套模板，如周报版/年终总结版/方案版）；"
+            f"若暂时手头没有单位模板，也可直接使用内置的 7 套开源可商用职场模板（商务蓝 / 极简白 / 瑞士红白 / 墨绿雅致 / 暖纸编辑 / 深蓝工程 / 深色发布，如 `--org workplace --variant 极简白`）。"
         )
     if fmt == "pptx":
         return (
@@ -1437,9 +1471,14 @@ def ensure_school_templates(
 ) -> dict[str, Any]:
     """Resolve a university or workplace organization by name/alias and ensure real templates
     are cached locally under `~/.cache/uni-slides/universities/<id>/`."""
-    # 1. Resolve catalog entry first (exact ID/alias) so e.g. 'swufe' never collides with cached 'swu'
-    cat_entry = find_catalog_entry(school_query)
-    is_workplace = cat_entry is None and _looks_like_workplace_org(school_query)
+    # 1. Resolve catalog entry first (exact ID/alias or built-in workplace style preset)
+    #    so e.g. 'swufe' never collides with cached 'swu' and '极简白' resolves to workplace:minimal_cn
+    cat_entry, implicit_variant = find_catalog_entry_with_variant(school_query)
+    effective_variant_arg = variant if (variant is not None and variant.strip()) else implicit_variant
+    is_workplace = (
+        (cat_entry is not None and (cat_entry.get("tier") == "workplace_preset" or cat_entry.get("org_type") == "workplace"))
+        or (cat_entry is None and _looks_like_workplace_org(school_query))
+    )
     local_dir: Path | None = None
     try:
         local_dir = resolve_university_dir(cat_entry["id"] if cat_entry is not None else school_query)
@@ -1473,9 +1512,10 @@ def ensure_school_templates(
         theme = _load_or_init_theme(cache_uni_dir, {"id": school_id, "name_zh": school_query, "aliases": [school_query]})
         search_dirs = [cache_uni_dir]
 
-    if theme.get("org_type") == "workplace":
+    if is_workplace or theme.get("org_type") == "workplace":
         is_workplace = True
-    selected_variant_id, selected_pptx_spec = _resolve_pptx_variant(cat_entry, variant, theme=theme)
+        theme["org_type"] = "workplace"
+    selected_variant_id, selected_pptx_spec = _resolve_pptx_variant(cat_entry, effective_variant_arg, theme=theme)
     expected_pptx_key = _pptx_source_key(selected_pptx_spec)
 
     uni_dir = cache_uni_dir
@@ -1539,23 +1579,39 @@ def ensure_school_templates(
                 fetched = True
                 changed = True
 
-        elif fmt == "html" and ("pptx" in sources or _has_local_format(search_dirs, theme, "pptx")):
-            # Derive authentic Marp HTML theme directly from the school's real .pptx visual assets
+        elif fmt == "html" and ("pptx" in sources or _has_local_format(search_dirs, theme, "pptx", variant_id=selected_variant_id)):
+            # Derive authentic Marp HTML theme directly from the selected real .pptx visual assets
             real_pptx: Path | None = None
             for d in search_dirs:
+                if selected_variant_id:
+                    vcand = d / "upstream" / "pptx" / "variants" / selected_variant_id / "template.pptx"
+                    if vcand.exists():
+                        real_pptx = vcand
+                        break
                 cand = d / "upstream" / "pptx" / "template.pptx"
                 if cand.exists():
                     real_pptx = cand
                     break
-            if real_pptx is None and "pptx" in sources:
-                spec = sources["pptx"]
+            if real_pptx is None and selected_pptx_spec is not None:
+                spec = selected_pptx_spec
                 with tempfile.TemporaryDirectory(prefix="unislides_cat_pptx_") as td:
                     tmp_p = Path(td) / "template.pptx"
                     if _fetch_catalog_pptx(spec, tmp_p):
                         uni_dir.mkdir(parents=True, exist_ok=True)
                         src_label = spec.get("repo") or spec.get("url", "")
-                        _install_pptx_into_uni(tmp_p, uni_dir, theme, src_label)
-                        real_pptx = uni_dir / "upstream" / "pptx" / "template.pptx"
+                        _install_pptx_into_uni(
+                            tmp_p,
+                            uni_dir,
+                            theme,
+                            src_label,
+                            variant_id=selected_variant_id,
+                            source_key=expected_pptx_key,
+                        )
+                        real_pptx = (
+                            uni_dir / "upstream" / "pptx" / "variants" / selected_variant_id / "template.pptx"
+                            if selected_variant_id
+                            else uni_dir / "upstream" / "pptx" / "template.pptx"
+                        )
             if real_pptx is not None and real_pptx.exists():
                 uni_dir.mkdir(parents=True, exist_ok=True)
                 res = _derive_marp_from_real_pptx(real_pptx, uni_dir, theme)

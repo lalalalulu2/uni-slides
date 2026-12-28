@@ -150,6 +150,8 @@ def verify_catalog(
         "tier_hk_mo": 0,
         "tier_double_first_class": 0,
         "tier_featured": 0,
+        "tier_workplace_preset": 0,
+        "workplace_pptx_templates": 0,
         "pptx": 0,
         "pptx_intranet_only": 0,
         "marp": 0,
@@ -176,6 +178,10 @@ def verify_catalog(
             counts["tier_double_first_class"] += 1
         elif tier == "featured":
             counts["tier_featured"] += 1
+        elif tier == "workplace_preset":
+            counts["tier_workplace_preset"] += 1
+            src_wp = u.get("sources") or {}
+            counts["workplace_pptx_templates"] += (1 if "pptx" in src_wp else 0) + len(src_wp.get("pptx_variants") or [])
 
         if not u.get("name_zh"):
             errors.append(f"'{uid}': missing name_zh")

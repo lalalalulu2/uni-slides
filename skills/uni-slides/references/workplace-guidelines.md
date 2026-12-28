@@ -2,13 +2,22 @@
 
 Use these principles whenever `meta.scenario` is `work_report`, `project_review`, `product_pitch`, `training`, or any company / department / government agency deck.
 
-## 1. Real Organization Templates Only (Zero Fabricated Slides)
+## 1. Real Templates Only: Own Org `.pptx` OR 7 Built-in Commercial-Safe Presets
 
-- **Never invent fake corporate templates.** Corporate and government `.pptx` templates carry strict brand guidelines, logos, footers, and confidentiality markings.
-- On first use for a new workplace (`--org "星辰科技"`), ask the user once for their company/department `.pptx` template and cache it permanently via `--save-org`:
+- **Never invent fake corporate templates.** Always use either the user's own organization `.pptx` OR one of the 7 real open-source commercial-safe workplace presets in `catalog.json`.
+- **Option A — Company / Department's Own `.pptx` (BYOT, cached permanently on first upload)**:
   - Single default template: `--org "星辰科技" --template ./corp.pptx --save-org`
   - Multiple scenario templates for the SAME workplace: add `--variant <用途>` (e.g. `--variant 周报版`, `--variant 年终总结`, `--variant 对外方案`). Each variant is stored in an isolated cache slot and immediately unlocks offline HTML export too.
-- On subsequent runs, the user only needs to mention the organization name (and optional style name)—no re-uploading required.
+  - On subsequent runs, the user only needs to mention the organization name (and optional style name)—no re-uploading required.
+- **Option B — 7 Built-in Open-Source Commercial-Safe Workplace Presets (`--org workplace`, CC0-1.0 / MIT, zero watermarks)**:
+  - Use whenever the user doesn't have a company `.pptx` on hand (or asks for a clean generic business style). Can be invoked via `--org workplace --variant <style>` OR directly via `--org <style>` (e.g. `--org 极简白`, `--org 瑞士红白`, `--org 深蓝科技`):
+    - `corporate_blue` / `商务蓝` (default, CC0-1.0 Fjord) — daily work reports, weekly/monthly updates, quarterly reviews
+    - `minimal_cn` / `极简白` (MIT `sky-awe/minimal-elegant-ppt-skill`) — executive briefings, consulting reviews, clean Chinese editorial decks
+    - `swiss_red` / `瑞士红白` (CC0-1.0 Swiss) — formal annual reviews, strategic planning, SOE/gov-adjacent formal decks
+    - `forest_green` / `墨绿雅致` (CC0-1.0 Forest) — finance, research, advisory, healthcare/ESG reports
+    - `paper_editorial` / `暖纸编辑` (CC0-1.0 Paper) — project retrospectives, user research, internal training
+    - `blueprint_tech` / `深蓝工程` (CC0-1.0 Blueprint, dark-mode) — architecture reviews, R&D proposals, engineering briefings
+    - `aurora_dark` / `深色发布` (CC0-1.0 Aurora, dark-mode) — product pitches, roadshows, keynote launches
 
 ## 2. Executive & Workplace Storytelling Rules
 

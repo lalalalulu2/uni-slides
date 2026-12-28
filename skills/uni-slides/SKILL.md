@@ -3,14 +3,15 @@ name: uni-slides
 description: >-
   Generate university-branded or workplace/enterprise-branded presentations in
   PowerPoint (.pptx), offline HTML (Marp), or LaTeX Beamer format by DIRECTLY
-  reusing real existing templates (152 Greater China universities built-in, plus
-  any company, department, institute, or government agency .pptx template cached
-  permanently on first upload, with multi-variant style support per org) with
+  reusing real existing templates (152 Greater China universities + 7 built-in
+  open-source commercial-safe workplace templates under CC0-1.0 / MIT, plus any
+  company, department, institute, or government agency .pptx template cached
+  permanently on first upload with multi-variant style support per org) with
   zero AI-fabricated templates or over-modification. Use this skill whenever a
   student, researcher, or workplace professional asks to make slides from a real
-  university or company/department template—including thesis defenses, proposals,
-  course reports, seminars, work reports, quarterly reviews, project retrospectives,
-  product pitches, or internal training decks.
+  university, workplace preset, or company/department template—including thesis
+  defenses, proposals, course reports, seminars, work reports, quarterly reviews,
+  project retrospectives, product pitches, or internal training decks.
 ---
 
 # Uni-Slides: School / Org Name + Format → Real Template Slides (Zero AI-Slop)
@@ -40,9 +41,19 @@ description: >-
 
 2. **Automatic 3-tier real template lookup (`discover_template.py` + `build_deck.py`)**:
    - **Tier 1 — Core 6 schools (`thu`, `pku`, `zju`, `fdu`, `sjtu`, `ustc`)**: Curated real upstream `.pptx` + Marp HTML + Beamer `.sty` definitions ready for instant lazy sync into `~/.cache/uni-slides/` (or zero-latency cache hit once fetched).
-   - **Tier 2 — Greater China 152-university catalog (`templates/catalog.json`)**: Covers **all 39 Project 985 + all 76 non-985 Project 211 + UCAS + 8 Hong Kong/Macau + 16 Double First-Class + 12 top research/tech universities** with verified real `.pptx` (114 public) / Marp `.css` (115 real-visual via native Marp + PPTX-to-Marp bridge) / Beamer `.sty` (93) sources, plus explicit `pptx_availability: "intranet_only"` metadata for schools behind campus intranet. Validate catalog health anytime with `verify_catalog.py --check-remote`.
+   - **Tier 2 — Greater China 152-university + 7 Built-in Workplace Presets catalog (`templates/catalog.json`)**:
+     - Covers **all 39 Project 985 + all 76 non-985 Project 211 + UCAS + 8 Hong Kong/Macau + 16 Double First-Class + 12 top research/tech universities** with verified real `.pptx` (114 public) / Marp `.css` (115 real-visual via native Marp + PPTX-to-Marp bridge) / Beamer `.sty` (93) sources, plus explicit `pptx_availability: "intranet_only"` metadata for schools behind campus intranet.
+     - Also includes **`workplace` (`通用职场商务`) — 7 real, watermark-free, commercially usable open-source workplace `.pptx` presets** fetched on demand:
+       - `corporate_blue` / `商务蓝` (default, CC0-1.0, Fjord) — daily work reports & quarterly summaries
+       - `minimal_cn` / `极简白` (MIT, `sky-awe/minimal-elegant-ppt-skill`) — consulting reviews & executive briefings
+       - `swiss_red` / `瑞士红白` (CC0-1.0, Swiss) — formal annual reviews & SOE/gov-adjacent executive decks
+       - `forest_green` / `墨绿雅致` (CC0-1.0, Forest) — finance, research, advisory & ESG reports
+       - `paper_editorial` / `暖纸编辑` (CC0-1.0, Paper) — retrospectives & internal training
+       - `blueprint_tech` / `深蓝工程` (CC0-1.0, Blueprint, dark-mode) — architecture reviews & R&D proposals
+       - `aurora_dark` / `深色发布` (CC0-1.0, Aurora, dark-mode) — product pitches & keynote launches
+     - Users can invoke any built-in workplace style directly via `--org 极简白` / `--org 瑞士红白` / `--org 深蓝科技` OR `--org workplace --variant <style>`. Validate catalog health anytime with `verify_catalog.py --check-remote`.
    - **Tier 3 — Live GitHub discovery for ANY other university**: Automatically searches GitHub for `<university>` PPTX / Marp / Beamer repos, inspects actual template files via blobless git tree inspection, downloads the top verified real template into `~/.cache/uni-slides/`, auto-generates `theme.json`, and builds directly on it.
-   - **Strict anti-fabrication, intranet & workplace-org template rule**: If `discover_template.py` returns `requires_user_template: true` (e.g. an intranet-only university `.pptx`, OR a company / department / government agency whose template is private), **DO NOT fabricate an AI template**. Immediately show the user `user_prompt` asking them to send their official `.pptx` template once. As soon as the user sends it, pass `--org "<单位或高校名>" --template <path.pptx> --save-org` (and optional `--variant "<用途名>"` when saving multiple templates for the same workplace, e.g. `周报版` / `年终总结` / `方案版`) so it is permanently cached in `~/.cache/uni-slides/` and automatically unlocks both **PPTX + offline HTML** for all future runs!
+   - **Strict anti-fabrication, intranet & private workplace-org template rule**: If `discover_template.py` returns `requires_user_template: true` (e.g. an intranet-only university `.pptx`, OR a specific company / department / government agency whose own VI template is private), **DO NOT fabricate an AI template**. Immediately show the user `user_prompt` offering: (a) upload their official `.pptx` template once (`--org "<单位或高校名>" --template <path.pptx> --save-org`, optional `--variant "<用途名>"`) to cache permanently, OR (b) for workplace decks without a company template on hand, pick any of the **7 built-in commercial-safe open-source workplace presets** (`--org workplace --variant <商务蓝|极简白|瑞士红白|墨绿雅致|暖纸编辑|深蓝工程|深色发布>`).
 
 3. **Direct template reuse engines (zero over-modification)**:
    - **PPTX (`render_pptx.py`)**:

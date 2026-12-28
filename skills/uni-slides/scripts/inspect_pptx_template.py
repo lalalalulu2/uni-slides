@@ -280,7 +280,8 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
 
     # 1. Cover: prefer Slide 0's actual layout if it's a title/cover layout, else first match
     for lay in layouts_info:
-        if name_match(lay, ("封面", "title slide", "标题幻灯片", "首页", "cover")) or has_center_title(lay) > 0:
+        nm_low = lay["name"].strip().lower()
+        if name_match(lay, ("封面", "title slide", "标题幻灯片", "首页", "cover")) or nm_low == "title" or has_center_title(lay) > 0:
             layout_map["cover"] = lay["index"]
             break
     layout_map.setdefault("cover", 0)
@@ -320,23 +321,28 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
             break
 
     # 5. Content: prioritize real header-title + body/object layouts (never CENTER_TITLE cover clones
-    #    like HKUST-GZ M0.L1, and NEVER cover/closing layouts like BIT `封面样式2-首页3`!)
+    #    like HKUST-GZ M0.L1, and NEVER cover/closing/standalone-Title layouts like BIT `封面样式2-首页3`
+    #    or LibreOffice duplicate `Title` layouts!)
     reserved = {layout_map.get("cover"), layout_map.get("toc"), layout_map.get("section"), layout_map.get("two_column"), layout_map.get("comparison")}
     cover_or_closing_kw = ("封面", "首页", "封底", "尾页", "cover", "closing", "ending", "title slide", "标题幻灯片")
-    content_kw = ("标题和内容", "title and content", "title and body", "正文", "内容", "内页")
+    content_kw = ("标题和内容", "title and content", "title and body", "content", "正文", "内容", "内页")
 
     def is_cover_or_closing_name(lay: dict[str, Any]) -> bool:
-        return name_match(lay, cover_or_closing_kw)
+        nm_low = lay["name"].strip().lower()
+        return nm_low == "title" or name_match(lay, cover_or_closing_kw)
+
+    def is_two_col_name(lay: dict[str, Any]) -> bool:
+        return name_match(lay, ("two content", "两栏", "双栏", "comparison", "比较"))
 
     for lay in light_first:
-        if lay["index"] in reserved or is_cover_or_closing_name(lay):
+        if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
             continue
         if name_match(lay, content_kw) and has_header_title(lay) >= 1 and content_body_count(lay) >= 1:
             layout_map["content"] = lay["index"]
             break
     if "content" not in layout_map:
         for lay in light_first:
-            if lay["index"] in reserved or is_cover_or_closing_name(lay):
+            if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
                 continue
             if has_header_title(lay) >= 1 and content_body_count(lay) == 1 and has_center_title(lay) == 0:
                 layout_map["content"] = lay["index"]
@@ -344,14 +350,14 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
     if "content" not in layout_map:
         # Custom templates (e.g. SJTU `标题和内容`, BIT `内页样式1-常规`, NEU `内页`) with no CENTER_TITLE
         for lay in light_first:
-            if lay["index"] in reserved or is_cover_or_closing_name(lay):
+            if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
                 continue
             if name_match(lay, content_kw) and has_center_title(lay) == 0 and has_subtitle(lay) == 0:
                 layout_map["content"] = lay["index"]
                 break
     if "content" not in layout_map:
         for lay in light_first:
-            if lay["index"] in reserved or is_cover_or_closing_name(lay):
+            if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
                 continue
             if name_match(lay, content_kw):
                 layout_map["content"] = lay["index"]
