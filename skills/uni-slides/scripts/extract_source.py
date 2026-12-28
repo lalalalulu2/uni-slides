@@ -37,10 +37,24 @@ HEADING_LINE_RE = re.compile(
     r"第\s*[一二三四五六七八九十百0-9]+\s*[章节部分][\s：:、.]*.{1,60}"
     r"|[一二三四五六七八九十]+、\s*.{2,55}"
     r"|\d+(?:\.\d+){0,2}\s+[^\d\s].{1,70}"
-    r"|(?:Abstract|Introduction|Related Work|Background|Method(?:ology)?|Experiments?|Evaluation|Results?|Discussion|Conclusion(?:s)?|References|摘要|引言|绪论|相关工作|研究背景|方法|实验|结果与分析|结论|总结|参考文献|致谢)\s*$"
+    r"|(?:Abstract|Introduction|Related Work|Background|Method(?:ology)?|Experiments?|Evaluation|Results?|Discussion|Conclusion(?:s)?|References|Executive Summary|Overview|Key Metrics|Progress|Architecture|Risks?|Next Steps|Roadmap|Action Items|摘要|引言|绪论|相关工作|研究背景|方法|实验|结果与分析|结论|总结|参考文献|致谢|背景与目标|项目概述|核心进展|关键成果|业务数据|数据复盘|架构设计|解决方案|问题与风险|风险与应对|下阶段计划|下一步计划|行动项|资源诉求)\s*$"
     r")",
     re.IGNORECASE,
 )
+
+WORKPLACE_SCENARIOS = frozenset({"work_report", "project_review", "product_pitch", "training"})
+SCENARIO_SUBTITLES = {
+    "thesis_defense": "学位论文答辩",
+    "proposal": "开题报告",
+    "course_report": "课程项目汇报",
+    "seminar": "学术研讨汇报",
+    "competition": "竞赛项目路演",
+    "work_report": "工作汇报与阶段总结",
+    "project_review": "项目复盘与评审",
+    "product_pitch": "产品与解决方案宣讲",
+    "training": "专题分享与内部培训",
+    "general": "主题汇报",
+}
 
 CAPTION_FIG_RE = re.compile(r"^\s*(?:图|Fig(?:ure)?\.?)\s*[0-9A-Za-z.\-]+[\s:：.].{2,120}", re.IGNORECASE)
 CAPTION_TBL_RE = re.compile(r"^\s*(?:表|Tab(?:le)?\.?)\s*[0-9A-Za-z.\-]+[\s:：.].{2,120}", re.IGNORECASE)
@@ -396,17 +410,18 @@ def extract_markdown(md_path: Path, fig_dir: Path) -> dict[str, Any]:
 def build_draft_ir(manifest: dict[str, Any], scenario: str = "thesis_defense") -> dict[str, Any]:
     """Generate a valid starter Slide IR JSON pre-populated with extracted sections,
     real figures, real tables, formulas, and references for the agent to refine."""
-    title = manifest.get("title_guess") or "学术研究汇报"
+    is_workplace = scenario in WORKPLACE_SCENARIOS or scenario == "general"
+    title = manifest.get("title_guess") or ("工作汇报" if is_workplace else "学术研究汇报")
     sections = [s for s in manifest.get("sections", []) if s.get("heading") and s["heading"].lower() not in ("overview", "参考文献", "references", "致谢")]
     if not sections:
-        sections = [{"heading": "研究概述", "excerpt": ""}]
+        sections = [{"heading": "核心内容概述" if is_workplace else "研究概述", "excerpt": ""}]
 
     toc_sections = sections[:4]
     slides: list[dict[str, Any]] = [
         {
             "layout": "cover",
             "title": title,
-            "subtitle": "学位论文答辩" if scenario == "thesis_defense" else "学术研究汇报",
+            "subtitle": SCENARIO_SUBTITLES.get(scenario, "演示汇报"),
         },
         {
             "layout": "toc",
@@ -444,11 +459,11 @@ def build_draft_ir(manifest: dict[str, Any], scenario: str = "thesis_defense") -
         fig = manifest["figures"][0]
         slides.append({
             "layout": "figure",
-            "title": (fig.get("caption_hint") or "核心实验结果图")[:38],
+            "title": (fig.get("caption_hint") or ("关键数据与架构图" if is_workplace else "核心实验结果图"))[:38],
             "figure": {
                 "path": fig["path"],
                 "caption": fig.get("caption_hint") or "",
-                "takeaways": ["结合原文实验图补充定量对比要点"],
+                "takeaways": ["结合原文图表补充关键指标与业务结论" if is_workplace else "结合原文实验图补充定量对比要点"],
             },
         })
 
@@ -456,7 +471,7 @@ def build_draft_ir(manifest: dict[str, Any], scenario: str = "thesis_defense") -
         tbl = manifest["tables"][0]
         slides.append({
             "layout": "table",
-            "title": (tbl.get("caption_hint") or "主要定量实验结果")[:38],
+            "title": (tbl.get("caption_hint") or ("核心指标对比表" if is_workplace else "主要定量实验结果"))[:38],
             "table": {
                 "caption": tbl.get("caption_hint") or "",
                 "headers": tbl["headers"],
@@ -467,14 +482,14 @@ def build_draft_ir(manifest: dict[str, Any], scenario: str = "thesis_defense") -
     if manifest.get("references"):
         slides.append({
             "layout": "references",
-            "title": "主要参考文献",
+            "title": "参考资料" if is_workplace else "主要参考文献",
             "references": manifest["references"][:8],
         })
 
     slides.append({
         "layout": "closing",
-        "title": "感谢各位老师聆听",
-        "subtitle": "敬请批评指正",
+        "title": "感谢聆听" if is_workplace else "感谢各位老师聆听",
+        "subtitle": "欢迎交流与指正" if is_workplace else "敬请批评指正",
     })
 
     return {
@@ -534,7 +549,14 @@ def main() -> int:
     parser.add_argument("input_file", help="Path to local .pdf, .docx, or .md file")
     parser.add_argument("--out", "-o", required=True, help="Output directory for source_manifest.json and extracted figures/")
     parser.add_argument("--draft-ir", default=None, help="Optional path to emit a starter validated Slide IR JSON")
-    parser.add_argument("--scenario", default="thesis_defense", choices=["thesis_defense", "proposal", "course_report", "seminar", "competition", "general"])
+    parser.add_argument(
+        "--scenario",
+        default="thesis_defense",
+        choices=[
+            "thesis_defense", "proposal", "course_report", "seminar", "competition",
+            "work_report", "project_review", "product_pitch", "training", "general",
+        ],
+    )
     args = parser.parse_args()
 
     manifest = extract_source(args.input_file, args.out, draft_ir_path=args.draft_ir, scenario=args.scenario)

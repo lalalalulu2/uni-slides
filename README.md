@@ -2,14 +2,14 @@
 
 # 🎓 uni-slides
 
-### 报出学校名 + 格式，直接套用本校真实模板做 PPT —— 彻底告别“AI 味”
+### 报出高校 / 工作单位名 + 格式，直接套用真实官方模板做 PPT —— 彻底告别“AI 味”
 
 [![CI & Catalog Health](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml/badge.svg)](https://github.com/lalalalulu2/uni-slides/actions/workflows/ci.yml)
 [![985 Coverage](https://img.shields.io/badge/985%20覆盖-37%2F39%20(94.9%25)-660874.svg)](./docs/UNIVERSITIES.md)
 [![Public Templates](https://img.shields.io/badge/公开直用-114%2F152%20所高校-00693E.svg)](./docs/UNIVERSITIES.md)
 [![114-School Audited](https://img.shields.io/badge/114%20校压测-0%20崩溃%20·%20自动防重叠-0A7E8C.svg)](#audit-quality)
 [![Formats](https://img.shields.io/badge/格式-PPTX%20%C2%B7%20HTML%20%C2%B7%20LaTeX-1B4F9C.svg)](#quickstart)
-[![Skill Size](https://img.shields.io/badge/Skill%20体积-~585%20KB-E67E22.svg)](#architecture)
+[![Skill Size](https://img.shields.io/badge/Skill%20体积-~625%20KB-E67E22.svg)](#architecture)
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-社区认可-1E88E5.svg)](https://linux.do/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
@@ -71,7 +71,7 @@ npx skills add lalalalulu2/uni-slides
 | **论文直抽与真实性** | 喂 PDF/Word 常丢图丢表，甚至瞎编实验数字 | **内置 `extract_source.py` 一键抽取论文 PDF / `.docx` / `.md`** 中的真实高清实验图、原生表格、LaTeX 公式与参考文献 |
 | **排版防重叠保证** | 换个模板就文字压校徽、越界裁切 | **114 所公开 `.pptx` 全量实测 + 内置几何重叠/越界自动巡检（`audit_pptx`）**，自动避让校徽与侧边栏 |
 | **输出格式** | 往往只支持在线预览或收费导出 PPT | **一次写稿，自由输出 PPTX / HTML（离线单文件）/ LaTeX（Overleaf 压缩包）** |
-| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~570 KB**（只存地址索引），用哪所学校才按需拉取缓存哪所 |
+| **Skill 体积** | 打包 100 所模板动辄几个 GB | **Skill 本体仅 ~625 KB**（只存地址索引），用哪所学校/单位才按需拉取或本地缓存哪所 |
 
 ---
 
@@ -93,7 +93,7 @@ npx skills add lalalalulu2/uni-slides
 git clone https://github.com/lalalalulu2/uni-slides.git
 cd uni-slides
 ./scripts/install_skill.sh antigravity        # 安装到 Antigravity (~/.gemini/config/skills/uni-slides)
-./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（~500KB，可脱离仓库使用）
+./scripts/install_skill.sh antigravity --copy # 纯独立复制安装（~625 KB，可脱离仓库使用）
 ./scripts/install_skill.sh claude             # 安装到 Claude Code (~/.claude/skills/uni-slides)
 ./scripts/install_skill.sh all                # 同时安装到 Antigravity / Claude Code / Codex
 ```
@@ -108,6 +108,8 @@ cd uni-slides
   > “把这份 Markdown 笔记做成 **武汉大学** 的 **HTML** 演示文稿，保留所有 LaTeX 公式，方便我离线用浏览器直接放。”
 - 📐 **学术研讨 / 顶会报告（`LaTeX Beamer`）**
   > “基于这份实验记录做一份 **清华大学** 的 **LaTeX Beamer** 汇报，打包成能直接上传 Overleaf 编译的压缩包。”
+- 🏢 **工作单位 / 企业 / 政企部门汇报（同样 0 AI 味！）**
+  > “帮我把这份 `./q4_review.docx` 做成 **星辰科技** 的 **PPTX** 季度工作汇报（第一次把公司/部门 `.pptx` 模板发给 Agent 一次即可永久记住，同一单位还支持按用途保存多套模板如 `周报版` / `年终总结` / `对外方案`，自动填充主讲人/部门/日期，告别答辩措辞！）”
 - 🔒 **如果你的学校只在校园内网发模板**
   > 直接说校名即可，Agent 不会瞎造假模板，而是提示你把本校 `.pptx` 发它一次——发完自动永久缓存到本地，以后只报校名就能直接出 **PPTX + HTML** 两种格式！
 
@@ -159,14 +161,17 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
   --out ./fdu_thesis_defense
 # 可选切换同校其他风格（如复旦校园实景大图版）：追加 --variant campus_photo
 
-# 2. 内网高校 / 任意高校：导入本校 .pptx 一次并永久记住（同时自动解锁 PPTX + HTML）
+# 2. 工作单位 / 企业 / 内网高校：导入一次真实 .pptx 并永久记住（支持同一单位按 --variant 存多套用途模板，同时自动解锁 PPTX + HTML）
 uv run ~/.gemini/config/skills/uni-slides/scripts/build_deck.py \
-  --ir ~/.gemini/config/skills/uni-slides/examples/course_report.ir.json \
-  --school "兰州大学" \
-  --template ./lzu_official.pptx \
-  --save-school \
+  --ir ~/.gemini/config/skills/uni-slides/examples/work_report.ir.json \
+  --org "星辰科技" \
+  --template ./corp_annual.pptx \
+  --variant "年终总结" \
+  --save-org \
   --formats pptx,html \
-  --out ./lzu_report
+  --out ./corp_q4_report
+# 以后只需报单位名 + 可选风格即可直接复用，无需再次上传模板：
+# --org "星辰科技" --variant "年终总结"
 
 # 3. 查看全部 152 所高校索引 / 远程验活全部上游链接
 uv run ~/.gemini/config/skills/uni-slides/scripts/discover_template.py --list-catalog
@@ -176,7 +181,7 @@ uv run ~/.gemini/config/skills/uni-slides/scripts/verify_catalog.py --check-remo
 </details>
 
 <details>
-<summary><b>为什么收录 152 所高校却只有 ~570 KB？（架构说明）</b></summary>
+<summary><b>为什么收录 152 所高校 + 工作单位适配却只有 ~625 KB？（架构说明）</b></summary>
 
 - **零二进制只读 Skill**：Skill 本体仅包含内嵌 PEP 723 依赖的 Python 脚本、IR 规范与 [`catalog.json`](./skills/uni-slides/templates/catalog.json) 地址索引，不打包任何 `.pptx` / 图片 / `.sty`；
 - **按需懒加载缓存**：首次指定某所高校时，才把该校单个模板拉取到 `~/.cache/uni-slides/`（支持 `UNI_SLIDES_CACHE_DIR` 自定义），对高校官网几百 MB 的 ZIP / RAR 大包自动采用 **HTTP 206 Range 单文件提取**，无需整包下载；

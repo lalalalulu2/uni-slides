@@ -16,6 +16,43 @@ SCHEMAS_DIR = SKILL_ROOT / "schemas"
 TEMPLATES_DIR = SKILL_ROOT / "templates"
 REGISTRY_PATH = TEMPLATES_DIR / "registry.json"
 
+WORKPLACE_SCENARIOS = frozenset({"work_report", "project_review", "product_pitch", "training"})
+
+
+def is_workplace_scenario(meta: dict[str, Any] | None) -> bool:
+    """Return True when the deck targets a workplace/enterprise/government presentation
+    rather than an academic defense or course report."""
+    m = meta or {}
+    sc = str(m.get("scenario") or "").strip().lower()
+    if sc in WORKPLACE_SCENARIOS:
+        return True
+    if sc in ("thesis_defense", "proposal", "course_report", "seminar"):
+        return False
+    if m.get("advisor"):
+        return False
+    if m.get("department") or m.get("organization") or m.get("confidentiality"):
+        return True
+    return sc == "general"
+
+
+def default_closing_texts(meta: dict[str, Any] | None) -> tuple[str, str]:
+    """Return scenario- and language-appropriate default closing (title, subtitle)."""
+    m = meta or {}
+    if str(m.get("language") or "").lower().startswith("en"):
+        return ("Thank You", "Questions & Discussion")
+    if is_workplace_scenario(m):
+        return ("感谢聆听", "欢迎交流与指正")
+    return ("感谢各位老师聆听", "敬请批评指正")
+
+
+def meta_org_unit(meta: dict[str, Any] | None) -> str:
+    """Return the presenter's department / organization / affiliation display string."""
+    m = meta or {}
+    parts = [p for p in (m.get("organization"), m.get("department")) if p]
+    if parts:
+        return " · ".join(parts)
+    return str(m.get("affiliation") or "")
+
 
 def get_cache_root() -> Path:
     """User-level lazy cache directory for downloaded university templates (~/.cache/uni-slides).

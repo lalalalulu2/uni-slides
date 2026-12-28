@@ -43,6 +43,8 @@ from jinja2 import Template
 
 from common import (
     TEMPLATES_DIR,
+    default_closing_texts,
+    meta_org_unit,
     load_theme,
     normalize_bullet,
     render_chart_png,
@@ -300,15 +302,16 @@ def _render_frame_tex(
     # 4. Closing
     if layout == "closing":
         contact = slide.get("contact") or {}
-        c_title = tex_escape(title or "感谢聆听")
-        c_sub = tex_escape(subtitle or contact.get("thanks_text") or "敬请批评指正")
+        def_c_title, def_c_sub = default_closing_texts(meta)
+        c_title = tex_escape(title or def_c_title)
+        c_sub = tex_escape(subtitle or contact.get("thanks_text") or def_c_sub)
         contacts = [
             f"Email: {tex_escape(contact['email'])}" if contact.get("email") else "",
             f"GitHub: {tex_escape(contact['github'])}" if contact.get("github") else "",
             f"Web: {tex_escape(contact['homepage'])}" if contact.get("homepage") else "",
         ]
         contact_line = " \\quad|\\quad ".join(c for c in contacts if c)
-        author_line = tex_escape(" · ".join(p for p in [meta.get("author", ""), meta.get("affiliation", "")] if p))
+        author_line = tex_escape(" · ".join(p for p in [meta.get("author", ""), meta_org_unit(meta)] if p))
 
         qa_comments = []
         for q_i, q in enumerate(slide.get("qa_predictions", []), start=1):

@@ -37,10 +37,12 @@ if _SCRIPT_DIR not in sys.path:
 
 from common import (
     SKILL_ROOT,
+    default_closing_texts,
     file_to_data_uri,
     format_footer,
     get_cache_root,
     load_theme,
+    meta_org_unit,
     normalize_bullet,
     render_chart_png,
     resolve_slide_image,
@@ -658,9 +660,10 @@ def _build_marp_markdown(
         # -------- CLOSING --------
         elif layout == "closing":
             contact = slide.get("contact") or {}
-            c_title = slide.get("title") or "感谢各位老师聆听"
-            c_sub = slide.get("subtitle") or contact.get("thanks_text") or "敬请批评指正"
-            c_line = "　|　".join(p for p in [author, contact.get("email", ""), contact.get("github", "")] if p)
+            def_c_title, def_c_sub = default_closing_texts(meta)
+            c_title = slide.get("title") or def_c_title
+            c_sub = slide.get("subtitle") or contact.get("thanks_text") or def_c_sub
+            c_line = "　|　".join(p for p in [author, meta_org_unit(meta), contact.get("email", ""), contact.get("github", "")] if p)
             if mode == "zju_marp":
                 part.append("<!--\n_class: thanksPage\n_paginate: false\n-->")
                 part.append(f"## {c_title}")

@@ -83,7 +83,7 @@ def build_deck(
 
     ir_data = json.loads(ir_path.read_text(encoding="utf-8"))
     meta = ir_data.get("meta", {})
-    effective_school = school or meta.get("school_hint") or "generic-academic"
+    effective_school = school or meta.get("org_hint") or meta.get("school_hint") or "generic-academic"
 
     # 2. Resolve university theme (Local Built-in -> Auto-Fetch Catalog / GitHub -> BYOT)
     byot_report: dict[str, Any] | None = None
@@ -103,18 +103,22 @@ def build_deck(
             pptx_template=pptx_template,
             beamer_template=beamer_template,
             school_name=school_name,
+            variant=variant,
         )
         effective_school = saved_school_report["school_id"]
+        saved_variant_id = saved_school_report.get("selected_variant")
         if auto_fetch:
             discovery_report = ensure_school_templates(
                 school_query=effective_school,
                 formats=formats,
                 auto_fetch=True,
                 search_github=False,
+                variant=saved_variant_id,
             )
         theme = load_theme(
             school=effective_school,
             logo_override=str(logo) if logo else None,
+            pptx_variant=saved_variant_id,
         )
     elif pptx_template:
         byot_dir = out_dir / "_byot_theme"
@@ -173,6 +177,16 @@ def build_deck(
             )
             effective_school = discovery_report["school_id"]
             resolved_variant_id = discovery_report.get("selected_variant")
+        elif variant and effective_school != "generic-academic":
+            discovery_report = ensure_school_templates(
+                school_query=effective_school,
+                formats=formats,
+                auto_fetch=False,
+                search_github=False,
+                variant=variant,
+            )
+            effective_school = discovery_report["school_id"]
+            resolved_variant_id = discovery_report.get("selected_variant")
         theme = load_theme(
             school=effective_school,
             logo_override=str(logo) if logo else None,
@@ -224,23 +238,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Uni-Slides unified builder: render Slide IR into university-branded HTML, PPTX, and/or LaTeX Beamer."
     )
-    parser.add_argument("--list-schools", action="store_true", help="List built-in universities and exit")
+    parser.add_argument("--list-schools", "--list-orgs", dest="list_schools", action="store_true", help="List built-in and cached universities/organizations and exit")
     parser.add_argument("--ir", type=Path, help="Path to validated deck.ir.json")
-    parser.add_argument("--school", help="Built-in university id/name/alias (e.g. thu, 清华, sjtu, zju, pku, fdu)")
-    parser.add_argument("--variant", default=None, help="Optional PPTX template style variant id/alias when a school offers multiple styles (e.g. campus_photo)")
-    parser.add_argument("--theme-json", type=Path, help="Custom university theme.json path")
-    parser.add_argument("--template", type=Path, help="User-provided university .pptx template (BYOT)")
-    parser.add_argument("--beamer-template", type=Path, help="User-provided university Beamer .sty/.tex template (BYOT)")
-    parser.add_argument("--logo", type=Path, help="Override university logo file (.png / .svg)")
-    parser.add_argument("--school-name", help="Override display university name (useful with BYOT templates)")
+    parser.add_argument("--school", "--org", dest="school", help="University or workplace/organization id/name/alias (e.g. fdu, 复旦大学, 星辰科技)")
+    parser.add_argument("--variant", default=None, help="Optional PPTX template style variant id/label (e.g. campus_photo, 周报版, 年终总结)")
+    parser.add_argument("--theme-json", type=Path, help="Custom university/org theme.json path")
+    parser.add_argument("--template", type=Path, help="User-provided university or company/department .pptx template (BYOT)")
+    parser.add_argument("--beamer-template", type=Path, help="User-provided Beamer .sty/.tex template (BYOT)")
+    parser.add_argument("--logo", type=Path, help="Override logo file (.png / .svg)")
+    parser.add_argument("--school-name", "--org-name", dest="school_name", help="Override display university/organization name (useful with BYOT templates)")
     parser.add_argument("--formats", default="html,pptx,latex", help="Comma-separated formats: html,pptx,latex or all")
     parser.add_argument("--out", type=Path, default=Path("./output"), help="Output directory")
     parser.add_argument("--strict", action="store_true", help="Fail if IR validation has any warnings")
     parser.add_argument("--no-auto-fetch", action="store_true", help="Disable automatic catalog/GitHub template discovery")
     parser.add_argument(
         "--save-school",
+        "--save-org",
+        dest="save_school",
         action="store_true",
-        help="Persistently cache a user-supplied --template / --beamer-template under ~/.cache/uni-slides/ for this school",
+        help="Persistently cache a user-supplied --template / --beamer-template under ~/.cache/uni-slides/ for this university or workplace (combine with --variant to save multiple styles per org)",
     )
     args = parser.parse_args()
 

@@ -17,12 +17,27 @@
         "subtitle": { "type": "string" },
         "author": { "type": "string", "minLength": 1 },
         "affiliation": { "type": "string" },
+        "department": { "type": "string" },
+        "organization": { "type": "string" },
         "advisor": { "type": "string" },
         "date": { "type": "string" },
+        "version": { "type": "string" },
+        "confidentiality": { "type": "string" },
         "venue": { "type": "string" },
         "scenario": {
           "type": "string",
-          "enum": ["thesis_defense", "proposal", "course_report", "seminar", "competition", "general"],
+          "enum": [
+            "thesis_defense",
+            "proposal",
+            "course_report",
+            "seminar",
+            "competition",
+            "work_report",
+            "project_review",
+            "product_pitch",
+            "training",
+            "general"
+          ],
           "default": "general"
         },
         "language": {
@@ -36,6 +51,7 @@
           "default": "16:9"
         },
         "school_hint": { "type": "string" },
+        "org_hint": { "type": "string" },
         "footer_text": { "type": "string" }
       }
     },

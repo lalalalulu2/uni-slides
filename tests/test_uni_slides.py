@@ -896,3 +896,204 @@ def test_typography_scale_and_sibling_uniformity(tmp_path: Path) -> None:
                 if r.font.size
             ]
             assert hdr_pts and min(hdr_pts) >= 20.0, f"USTC S4 title crushed: {hdr_pts}"
+
+
+def _make_mock_corporate_clone_pptx(path: Path, accent_rgb: tuple[int, int, int] = (15, 76, 129)) -> Path:
+    """Create a realistic 4-slide corporate clone_slides .pptx template (Cover, TOC, Content, Closing)
+    with typical enterprise fields (主讲人 / 所属部门 / 时间 / 版本号) and zero academic wording."""
+    from pptx import Presentation
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.util import Inches, Pt
+
+    prs = Presentation()
+    prs.slide_width = Inches(13.333)
+    prs.slide_height = Inches(7.5)
+    blank = prs.slide_layouts[6]
+    pri = RGBColor(*accent_rgb)
+
+    # Slide 1: Corporate Cover
+    s1 = prs.slides.add_slide(blank)
+    bar = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(1.1))
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = pri
+    bar.line.fill.background()
+    t1 = s1.shapes.add_textbox(Inches(0.9), Inches(2.0), Inches(11.5), Inches(1.4))
+    t1.text_frame.text = "工作总结汇报模板"
+    t1.text_frame.paragraphs[0].runs[0].font.size = Pt(36)
+    t1.text_frame.paragraphs[0].runs[0].font.bold = True
+    s_sub = s1.shapes.add_textbox(Inches(0.9), Inches(3.5), Inches(10.0), Inches(0.6))
+    s_sub.text_frame.text = "副标题内容"
+    s_sub.text_frame.paragraphs[0].runs[0].font.size = Pt(18)
+    for lx, txt in [(0.9, "主讲人：XXX"), (4.5, "所属部门：XXX"), (8.5, "时间：202X-XX-XX")]:
+        pill = s1.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(lx), Inches(5.1), Inches(3.3), Inches(0.45))
+        pill.fill.solid()
+        pill.fill.fore_color.rgb = pri
+        pill.text_frame.text = txt
+        pill.text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+        pill.text_frame.paragraphs[0].runs[0].font.color.rgb = RGBColor(255, 255, 255)
+    ver = s1.shapes.add_textbox(Inches(0.9), Inches(6.7), Inches(3.0), Inches(0.35))
+    ver.text_frame.text = "版本号：v0.1"
+    ver.text_frame.paragraphs[0].runs[0].font.size = Pt(11)
+
+    # Slide 2: TOC
+    s2 = prs.slides.add_slide(blank)
+    hdr2 = s2.shapes.add_textbox(Inches(0.8), Inches(0.5), Inches(3.0), Inches(0.7))
+    hdr2.text_frame.text = "目录"
+    hdr2.text_frame.paragraphs[0].runs[0].font.size = Pt(28)
+    for i in range(4):
+        y = 1.6 + i * 1.25
+        nbox = s2.shapes.add_textbox(Inches(1.0), Inches(y), Inches(0.8), Inches(0.5))
+        nbox.text_frame.text = f"0{i+1}"
+        nbox.text_frame.paragraphs[0].runs[0].font.size = Pt(22)
+        ibox = s2.shapes.add_textbox(Inches(2.0), Inches(y), Inches(6.0), Inches(0.5))
+        ibox.text_frame.text = f"请输入章节标题{i+1}"
+        ibox.text_frame.paragraphs[0].runs[0].font.size = Pt(20)
+        dbox = s2.shapes.add_textbox(Inches(2.0), Inches(y + 0.52), Inches(6.5), Inches(0.38))
+        dbox.text_frame.text = "这里是正文内容描述示例"
+        dbox.text_frame.paragraphs[0].runs[0].font.size = Pt(13)
+
+    # Slide 3: Content chrome
+    s3 = prs.slides.add_slide(blank)
+    top3 = s3.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(0.14))
+    top3.fill.solid()
+    top3.fill.fore_color.rgb = pri
+    top3.line.fill.background()
+    h3 = s3.shapes.add_textbox(Inches(0.65), Inches(0.30), Inches(10.5), Inches(0.60))
+    h3.text_frame.text = "请输入本页面标题"
+    h3.text_frame.paragraphs[0].runs[0].font.size = Pt(24)
+    sample3 = s3.shapes.add_textbox(Inches(0.65), Inches(1.5), Inches(11.0), Inches(4.5))
+    sample3.text_frame.text = "此处添加详细文本描述示例"
+    sample3.text_frame.paragraphs[0].runs[0].font.size = Pt(16)
+
+    # Slide 4: Closing
+    s4 = prs.slides.add_slide(blank)
+    bar4 = s4.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(6.5), Inches(13.333), Inches(1.0))
+    bar4.fill.solid()
+    bar4.fill.fore_color.rgb = pri
+    bar4.line.fill.background()
+    c4 = s4.shapes.add_textbox(Inches(1.0), Inches(2.2), Inches(11.3), Inches(1.2))
+    c4.text_frame.text = "感谢观看"
+    c4.text_frame.paragraphs[0].runs[0].font.size = Pt(40)
+    for lx, txt in [(1.5, "主讲人：XXX"), (5.1, "所属部门：XXX"), (8.7, "时间：202X-XX-XX")]:
+        tb = s4.shapes.add_textbox(Inches(lx), Inches(4.5), Inches(3.2), Inches(0.42))
+        tb.text_frame.text = txt
+        tb.text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+
+    prs.save(str(path))
+    return path
+
+
+def test_workplace_org_multi_variant_and_corporate_fields(tmp_path: Path, monkeypatch: Any) -> None:
+    """End-to-end test for workplace/enterprise usage: private org prompt (no bogus GitHub search),
+    multi-variant org template saving (--save-org + --variant), corporate cover/closing fields
+    (主讲人/所属部门/版本号), zero academic wording leakage, and work_report source extraction."""
+    import json
+    from pptx import Presentation
+
+    iso_cache = tmp_path / "workplace_cache"
+    monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(iso_cache))
+
+    # 1. Before any upload, a company name triggers private_org prompt without searching GitHub
+    disc0 = ensure_school_templates("星辰科技有限公司", ["pptx"], auto_fetch=True, search_github=True)
+    assert disc0["org_type"] == "workplace"
+    assert disc0["requires_user_template"] is True
+    assert disc0["formats"]["pptx"]["source"] == "private_org"
+    assert "企业/部门" in disc0["formats"]["pptx"]["user_prompt"]
+
+    # 2. Save TWO distinct templates for the SAME workplace (周报版 & 年终总结)
+    tpl_weekly = _make_mock_corporate_clone_pptx(tmp_path / "corp_weekly.pptx", accent_rgb=(15, 76, 129))
+    tpl_annual = _make_mock_corporate_clone_pptx(tmp_path / "corp_annual.pptx", accent_rgb=(139, 30, 63))
+
+    rep_save1 = build_deck(
+        ir_path=EXAMPLES_DIR / "work_report.ir.json",
+        out_dir=tmp_path / "out_weekly_save",
+        formats=["pptx", "html"],
+        school="星辰科技有限公司",
+        variant="周报版",
+        pptx_template=tpl_weekly,
+        save_school=True,
+    )
+    assert rep_save1["ok"] is True
+    assert rep_save1["saved_school_cache"]["saved"] is True
+    assert rep_save1["outputs"]["pptx"]["audit"]["layout_ok"] is True
+    assert rep_save1["outputs"]["html"]["engine"] == "marp-cli"
+
+    rep_save2 = build_deck(
+        ir_path=EXAMPLES_DIR / "work_report.ir.json",
+        out_dir=tmp_path / "out_annual_save",
+        formats=["pptx"],
+        school="星辰科技有限公司",
+        variant="年终总结",
+        pptx_template=tpl_annual,
+        save_school=True,
+    )
+    assert rep_save2["ok"] is True
+    assert len(rep_save2["saved_school_cache"]["available_pptx_variants"]) >= 2
+
+    # 3. Reuse saved workplace templates by org name + Chinese variant name WITHOUT passing --template!
+    # Also strip explicit closing title/subtitle to verify workplace fallback wording (no 感谢各位老师!)
+    work_ir_data = json.loads((EXAMPLES_DIR / "work_report.ir.json").read_text(encoding="utf-8"))
+    work_ir_data["slides"][-1].pop("title", None)
+    work_ir_data["slides"][-1].pop("subtitle", None)
+    work_ir_stripped = tmp_path / "work_fallback_closing.ir.json"
+    work_ir_stripped.write_text(json.dumps(work_ir_data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    rep_reuse = build_deck(
+        ir_path=work_ir_stripped,
+        out_dir=tmp_path / "out_annual_reuse",
+        formats=["pptx", "html"],
+        school="星辰科技有限公司",
+        variant="年终总结",
+        auto_fetch=True,
+    )
+    assert rep_reuse["ok"] is True
+    assert rep_reuse["outputs"]["pptx"]["audit"]["layout_ok"] is True
+    assert rep_reuse["outputs"]["pptx"]["audit"]["placeholder_leftovers"] == []
+    assert "variants/" in rep_reuse["outputs"]["pptx"]["source_template"]
+
+    prs = Presentation(rep_reuse["outputs"]["pptx"]["output_path"])
+    all_text = "\n".join(
+        sh.text_frame.text
+        for sl in prs.slides
+        for sh in sl.shapes
+        if sh.has_text_frame
+    )
+    assert "主讲人：张明远" in all_text
+    assert "所属部门：基础架构部 · 订单平台组" in all_text
+    assert "版本号：v1.0" in all_text
+    assert "感谢聆听" in all_text
+    assert "欢迎交流与指正" in all_text
+    assert "各位老师" not in all_text
+    assert "批评指正" not in all_text
+    assert "指导教师" not in all_text
+    assert "XXX" not in all_text
+
+    html_text = Path(rep_reuse["outputs"]["html"]["output_path"]).read_text(encoding="utf-8")
+    assert "感谢聆听" in html_text
+    assert "各位老师" not in html_text
+
+    # 4. Verify extract_source.py --scenario work_report produces valid workplace draft IR
+    md_biz = tmp_path / "q4_biz.md"
+    md_biz.write_text(
+        "# 2026 Q4 业务复盘\n\n## 核心进展\n完成多区域容灾架构升级，可用性达 99.995%。\n\n## 下阶段计划\n推进自动化灰度发布。\n",
+        encoding="utf-8",
+    )
+    draft_biz = tmp_path / "biz_draft.ir.json"
+    p_ext = subprocess.run(
+        [
+            "uv", "run", str(REPO_ROOT / "skills/uni-slides/scripts/extract_source.py"),
+            str(md_biz), "--out", str(tmp_path / "biz_ext"),
+            "--draft-ir", str(draft_biz), "--scenario", "work_report",
+        ],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert p_ext.returncode == 0, p_ext.stderr
+    draft_obj = json.loads(draft_biz.read_text(encoding="utf-8"))
+    assert draft_obj["slides"][-1]["title"] == "感谢聆听"
+    assert "老师" not in json.dumps(draft_obj, ensure_ascii=False)
+    p_val = subprocess.run(
+        ["uv", "run", str(REPO_ROOT / "skills/uni-slides/scripts/validate_ir.py"), str(draft_biz)],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert p_val.returncode == 0, p_val.stdout + p_val.stderr

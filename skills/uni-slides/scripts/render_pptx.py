@@ -53,9 +53,11 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from common import (
+    default_closing_texts,
     format_footer,
     hex_to_rgb,
     load_theme,
+    meta_org_unit,
     normalize_bullet,
     render_chart_png,
     resolve_slide_image,
@@ -978,7 +980,7 @@ def _clean_cloned_cover_non_placeholders(
     while preserving authentic university emblems, names, and mottos."""
     author = meta.get("author", "")
     advisor = meta.get("advisor", "")
-    affiliation = meta.get("affiliation", "")
+    affiliation = meta_org_unit(meta)
     date = meta.get("date", "")
     brand_kw = (
         "university", "college", "institute", "school of", "academy",
@@ -986,7 +988,7 @@ def _clean_cloned_cover_non_placeholders(
     )
     month_pat = r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+20\d{2}\b"
     personal_pat = re.compile(
-        r"created\s+by|name\s*&\s*title|your\s+name|presenter|date\s*:|xx\.xx|xxx|汇报人|答辩人|指导教师|导师|"
+        r"created\s+by|name\s*&\s*title|your\s+name|presenter|date\s*:|xx\.xx|xxx|汇报人|答辩人|主讲人|演讲人|述职人|分享人|指导教师|导师|所属部门|汇报部门|"
         + month_pat
         + r"|\b20[12]\d[.\-/年]\d{1,2}",
         re.IGNORECASE,
@@ -1091,7 +1093,7 @@ def _render_slide_master_layout(
                 return slide
             title_txt = slide_ir.get("title") or meta.get("title", "")
             author_line = meta.get("author", "") + (f"（指导教师：{meta['advisor']}）" if meta.get("advisor") else "")
-            meta_line = " · ".join(p for p in [meta.get("affiliation", ""), meta.get("date", "")] if p)
+            meta_line = " · ".join(p for p in [meta_org_unit(meta), meta.get("date", "")] if p)
             sub_line = slide_ir.get("subtitle") or meta.get("subtitle", "")
             if title_ph is not None:
                 box_w_pt = ((title_ph.width or 0) / 914400.0) * 72.0
@@ -1170,9 +1172,10 @@ def _render_slide_master_layout(
                 _clean_cloned_cover_non_placeholders(slide, meta, w_in, h_in, has_body_author)
         else:
             contact = slide_ir.get("contact") or {}
-            c_title = slide_ir.get("title") or "感谢各位老师聆听"
-            c_sub = slide_ir.get("subtitle") or contact.get("thanks_text") or "敬请批评指正"
-            c_meta = "  |  ".join(p for p in [meta.get("author", ""), contact.get("email", ""), contact.get("github", "")] if p)
+            def_c_title, def_c_sub = default_closing_texts(meta)
+            c_title = slide_ir.get("title") or def_c_title
+            c_sub = slide_ir.get("subtitle") or contact.get("thanks_text") or def_c_sub
+            c_meta = "  |  ".join(p for p in [meta.get("author", ""), meta_org_unit(meta), contact.get("email", ""), contact.get("github", "")] if p)
             if title_ph is not None:
                 _set_ph_text_fit(title_ph, c_title, default_pt=max(24.0, 38.0 * scale), min_pt=max(16.0, 20.0 * scale))
                 used.add(title_ph.placeholder_format.idx)
@@ -1899,8 +1902,12 @@ def _fill_cloned_cover(
     subtitle = slide_ir.get("subtitle") or meta.get("subtitle", "")
     author = meta.get("author", "")
     advisor = meta.get("advisor", "")
-    affiliation = meta.get("affiliation", "")
+    department = meta.get("department", "")
+    organization = meta.get("organization", "")
+    affiliation = meta_org_unit(meta)
     date = meta.get("date", "")
+    version = meta.get("version", "")
+    confidentiality = meta.get("confidentiality", "")
     sx = w_in / 13.333
     sy = h_in / 7.5
     scale = max(0.45, min(2.25, min(sx, sy)))
@@ -1913,6 +1920,7 @@ def _fill_cloned_cover(
     meta_row_shapes: list[tuple[Any, float, float, float | None, float]] = []
     author_done = False
     advisor_done = False
+    dept_done = False
     date_done = False
 
     # Detect if a large right-side visual photo/shape occupies the right half (e.g. HUST Slide 1),
@@ -1973,19 +1981,28 @@ def _fill_cloned_cover(
             _replace_text_preserve_style(sh, "")
             continue
 
-        # Multi-line combined info box (e.g. PKU/CQU cover: 汇报人 + 院系/导师/日期)
-        if "汇报人" in txt and ("院系" in txt or "导师" in txt or "日期" in txt or "日    期" in txt or "\n" in txt):
-            lines = [f"汇报人：{author}"]
-            if affiliation and ("院系" in txt or "学院" in txt):
+        # Multi-line combined info box (academic OR corporate: 汇报人/主讲人 + 院系/部门/单位/导师/日期)
+        presenter_kw = ("汇报人", "主讲人", "演讲人", "答辩人", "分享人", "述职人", "报告人")
+        matched_pres = next((k for k in presenter_kw if k in txt), None)
+        if matched_pres and (any(k in txt for k in ("院系", "学院", "部门", "团队", "单位", "公司", "导师", "指导教师", "日期", "日    期", "时间")) or "\n" in txt):
+            lines = [f"{matched_pres}：{author}"] if author else []
+            if affiliation and any(k in txt for k in ("部门", "团队", "项目组", "事业部", "科室")):
+                d_lbl = next((k for k in ("所属部门", "汇报部门", "部门", "团队", "项目组", "事业部", "科室") if k in txt), "部门")
+                lines.append(f"{d_lbl}：{department or affiliation}")
+                dept_done = True
+            elif organization and any(k in txt for k in ("单位", "公司", "机构")):
+                o_lbl = next((k for k in ("单位", "公司", "机构") if k in txt), "单位")
+                lines.append(f"{o_lbl}：{organization}")
+                dept_done = True
+            elif affiliation and ("院系" in txt or "学院" in txt):
                 lines.append(f"院系：{affiliation}")
-            if advisor and ("导师" in txt or "指导教师" in txt):
+            if advisor and ("导师" in txt or "指导教师" in txt or "指导老师" in txt):
                 lines.append(f"导师：{advisor}")
+                advisor_done = True
             if date:
-                lines.append(f"日期：{date}" if ("日期" in txt or "日    期" in txt) else date)
+                lines.append(f"日期：{date}" if ("日期" in txt or "日    期" in txt) else (f"时间：{date}" if "时间" in txt else date))
             _replace_text_preserve_style(sh, lines, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5)
             author_done = date_done = True
-            if advisor and ("导师" in txt or "指导教师" in txt):
-                advisor_done = True
             continue
 
         if not title_done and (
@@ -1994,6 +2011,15 @@ def _fill_cloned_cover(
             or "论文题目" in txt
             or "演示稿主题" in txt
             or "通用模板" in txt
+            or "汇报模板" in txt
+            or "工作总结" in txt
+            or "工作汇报" in txt
+            or "年终总结" in txt
+            or "述职报告" in txt
+            or "项目汇报" in txt
+            or "方案汇报" in txt
+            or "点击输入标题" in txt
+            or "请输入标题" in txt
             or "请在此位置添加" in txt
             or (sh.name == "文本框 11" and not re.search(r"names|department|20\d\d|date|author", txt, re.IGNORECASE))
             or txt.strip().lower() in ("title", "presentation title", "click to add title")
@@ -2004,11 +2030,12 @@ def _fill_cloned_cover(
             )
             title_done = True
             continue
-        if re.search(r"xxx学院|xxx专业|general\s+reporting|ppt\s+defense\s+template", txt, re.IGNORECASE):
-            sp = _replace_text_preserve_style(sh, subtitle if not sub_done else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5 * scale, max_sz_pt=24.0 * scale)
-            if not sub_done:
+        if re.search(r"xxx学院|xxx专业|xxx公司|xxx部门|输入您的公司名称|general\s+reporting|ppt\s+defense\s+template", txt, re.IGNORECASE):
+            val = organization if ("公司" in txt and organization) else (department if ("部门" in txt and department) else (subtitle if not sub_done else ""))
+            sp = _replace_text_preserve_style(sh, val, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5 * scale, max_sz_pt=24.0 * scale)
+            if val == subtitle and not sub_done:
                 sub_shapes.append((sh, sp))
-            sub_done = True
+                sub_done = True
             continue
         if not sub_done and (
             "副标题" in txt
@@ -2021,13 +2048,12 @@ def _fill_cloned_cover(
             sub_shapes.append((sh, sp))
             sub_done = True
             continue
-        if "汇报人" in txt or "答辩人" in txt:
-            lbl = "答辩人" if "答辩人" in txt else "汇报人"
+        if matched_pres:
             is_pill = bh < 0.55 * sy
             orig_sz = _get_shape_font_sz(sh) / 100.0
             used_pt = _replace_text_preserve_style(
                 sh,
-                f"{lbl}：{author}" if author else "",
+                f"{matched_pres}：{author}" if author else "",
                 fit_width_pt=box_w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=box_h_pt,
                 min_sz_pt=9.5 if is_pill else 10.5,
@@ -2036,6 +2062,33 @@ def _fill_cloned_cover(
             if bh < 0.65 * sy:
                 meta_row_shapes.append((sh, by, bh, used_pt, orig_sz))
             author_done = True
+            continue
+        # Workplace department / team / organization / version / confidentiality cover fields
+        dept_kw = ("所属部门", "汇报部门", "部门", "团队", "项目组", "事业部", "科室", "单位", "公司", "机构")
+        matched_dept = next((k for k in dept_kw if k in txt and len(txt) < 36 and not any(t in txt for t in ("标题", "主题", "总结", "汇报", "报告", "模板"))), None)
+        if matched_dept:
+            is_pill = bh < 0.55 * sy
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            dept_val = (organization if matched_dept in ("单位", "公司", "机构") else department) or affiliation or organization
+            used_pt = _replace_text_preserve_style(
+                sh,
+                f"{matched_dept}：{dept_val}" if dept_val else "",
+                fit_width_pt=box_w_pt * (0.85 if is_pill else 1.0),
+                fit_height_pt=box_h_pt,
+                min_sz_pt=9.5 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
+            )
+            if bh < 0.65 * sy:
+                meta_row_shapes.append((sh, by, bh, used_pt, orig_sz))
+            dept_done = True
+            continue
+        if any(k in txt for k in ("版本号", "版本")) and len(txt) < 24:
+            v_lbl = "版本号" if "版本号" in txt else "版本"
+            _replace_text_preserve_style(sh, f"{v_lbl}：{version}" if version else (date if date else ""), fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=9.5)
+            continue
+        if any(k in txt for k in ("密级", "保密级别")) and len(txt) < 24:
+            c_lbl = "保密级别" if "保密级别" in txt else "密级"
+            _replace_text_preserve_style(sh, f"{c_lbl}：{confidentiality}" if confidentiality else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=9.5)
             continue
         # English multi-line presenter/date/department cover boxes (e.g. CUHK `Names\nOctober 30, 2024\nDepartment...`, PolyU `Name   Student ID`)
         if re.search(r"\bnames\b|\bstudent\s*id\b|\bpresenter\b", txt, re.IGNORECASE):
@@ -2505,10 +2558,14 @@ def _fill_cloned_closing(
     theme: dict[str, Any] | None = None,
 ) -> None:
     contact = slide_ir.get("contact") or {}
-    c_title = slide_ir.get("title") or "感谢各位老师聆听"
-    c_sub = slide_ir.get("subtitle") or contact.get("thanks_text") or "敬请批评指正"
+    def_c_title, def_c_sub = default_closing_texts(meta)
+    c_title = slide_ir.get("title") or def_c_title
+    c_sub = slide_ir.get("subtitle") or contact.get("thanks_text") or def_c_sub
     author = meta.get("author", "")
     advisor = meta.get("advisor", "")
+    department = meta.get("department", "")
+    organization = meta.get("organization", "")
+    affiliation = meta_org_unit(meta)
     date = meta.get("date", "")
     c_right = "  |  ".join(p for p in [contact.get("email", ""), date] if p) or date
     sx = w_in / 13.333
@@ -2533,7 +2590,7 @@ def _fill_cloned_closing(
             _add_textbox(slide, 1.0 * sx, 4.45 * sy, w_in - 2.0 * sx, 0.45 * sy, c_meta, body_font, max(10.5, 13.5 * scale), "#595959", align=PP_ALIGN.CENTER)
         return
 
-    closing_kw = ("感谢", "谢谢", "指正", "thank", "演讲结束", "汇报完毕", "答辩结束", "q&a", "q & a")
+    closing_kw = ("感谢", "谢谢", "指正", "thank", "演讲结束", "汇报完毕", "汇报结束", "演示结束", "答辩结束", "感谢观看", "感谢聆听", "q&a", "q & a")
     sample_junk_pat = re.compile(r"lorem\s+ipsum|输入文本|请输入|商业计划书|项目简介|参考左侧|某某", re.IGNORECASE)
     has_separate_sub = any("指正" in s.text_frame.text and "感谢" not in s.text_frame.text for s, _ in all_t)
     title_done = False
@@ -2583,13 +2640,28 @@ def _fill_cloned_closing(
                 title_box_used = (bx, by, bw, bh)
             else:
                 _replace_text_preserve_style(sh, "")
-        elif "汇报人" in txt or "答辩人" in txt:
-            lbl = "答辩人" if "答辩人" in txt else "汇报人"
+        elif any(k in txt for k in ("汇报人", "答辩人", "主讲人", "演讲人", "分享人", "述职人", "报告人")):
+            lbl = next(k for k in ("答辩人", "主讲人", "演讲人", "分享人", "述职人", "报告人", "汇报人") if k in txt)
             is_pill = bh < 0.55 * sy
             orig_sz = _get_shape_font_sz(sh) / 100.0
             used_pt = _replace_text_preserve_style(
                 sh,
                 f"{lbl}：{author}" if author else "",
+                fit_width_pt=w_pt * (0.85 if is_pill else 1.0),
+                fit_height_pt=h_pt,
+                min_sz_pt=9.5 if is_pill else 10.5,
+                max_lines=1 if is_pill else 3,
+            )
+            if bh < 0.65 * sy:
+                closing_row_shapes.append((sh, by, bh, used_pt, orig_sz))
+        elif any(k in txt for k in ("所属部门", "汇报部门", "部门", "团队", "项目组", "事业部", "科室", "单位", "公司", "机构")) and len(txt) < 36:
+            d_lbl = next(k for k in ("所属部门", "汇报部门", "部门", "团队", "项目组", "事业部", "科室", "单位", "公司", "机构") if k in txt)
+            d_val = (organization if d_lbl in ("单位", "公司", "机构") else department) or affiliation or organization
+            is_pill = bh < 0.55 * sy
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            used_pt = _replace_text_preserve_style(
+                sh,
+                f"{d_lbl}：{d_val}" if d_val else "",
                 fit_width_pt=w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=h_pt,
                 min_sz_pt=9.5 if is_pill else 10.5,
@@ -3149,9 +3221,10 @@ def _render_slide_fallback(
 
     if role == "closing":
         contact = slide_ir.get("contact") or {}
-        c_title = slide_ir.get("title") or "感谢各位老师聆听"
-        c_sub = slide_ir.get("subtitle") or contact.get("thanks_text") or "敬请批评指正"
-        c_line = "  |  ".join(p for p in [author, contact.get("email", ""), contact.get("github", "")] if p)
+        def_c_title, def_c_sub = default_closing_texts(meta)
+        c_title = slide_ir.get("title") or def_c_title
+        c_sub = slide_ir.get("subtitle") or contact.get("thanks_text") or def_c_sub
+        c_line = "  |  ".join(p for p in [author, meta_org_unit(meta), contact.get("email", ""), contact.get("github", "")] if p)
         _add_textbox(slide, 1.0, 2.65, w_in - 2.0, 0.95, c_title, head_font, 36, colors["primary"], bold=True, align=PP_ALIGN.CENTER)
         _add_textbox(slide, 1.0, 3.72, w_in - 2.0, 0.55, c_sub, body_font, 17, "#444444", align=PP_ALIGN.CENTER)
         if c_line:

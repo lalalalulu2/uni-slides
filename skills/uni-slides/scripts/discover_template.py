@@ -600,37 +600,75 @@ def _pptx_source_key(spec: dict[str, Any] | None) -> str | None:
     return None
 
 
-def _list_catalog_pptx_variants(cat_entry: dict[str, Any] | None) -> list[dict[str, Any]]:
+def _list_catalog_pptx_variants(
+    cat_entry: dict[str, Any] | None,
+    theme: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     sources = (cat_entry or {}).get("sources") or {}
     out: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
     default_spec = sources.get("pptx")
     if isinstance(default_spec, dict):
+        did = default_spec.get("variant_id") or "default"
+        seen_ids.add(did)
         out.append({
-            "id": default_spec.get("variant_id") or "default",
+            "id": did,
             "label": default_spec.get("label") or "默认模板",
             "default": True,
             "aliases": default_spec.get("aliases") or [],
         })
+    elif theme and (theme.get("pptx") or {}).get("template_path"):
+        seen_ids.add("default")
+        out.append({
+            "id": "default",
+            "label": (theme.get("pptx") or {}).get("label") or "默认模板",
+            "default": True,
+            "aliases": [],
+        })
     for v in sources.get("pptx_variants") or []:
-        if isinstance(v, dict) and v.get("id"):
+        if isinstance(v, dict) and v.get("id") and v["id"] not in seen_ids:
+            seen_ids.add(v["id"])
             out.append({
                 "id": v["id"],
                 "label": v.get("label") or v["id"],
                 "default": False,
                 "aliases": v.get("aliases") or [],
             })
+    for vid, vcfg in ((theme or {}).get("pptx_variants") or {}).items():
+        if isinstance(vcfg, dict) and vid not in seen_ids:
+            seen_ids.add(vid)
+            out.append({
+                "id": vid,
+                "label": vcfg.get("label") or vid,
+                "default": False,
+                "aliases": vcfg.get("aliases") or [],
+                "local": True,
+            })
     return out
+
+
+def _normalize_user_variant_id(variant_query: str) -> str:
+    """Turn a user-supplied variant name (ASCII or Chinese, e.g. '年终总结' or 'weekly') into a safe directory slug."""
+    raw = variant_query.strip()
+    ascii_slug = re.sub(r"[^a-z0-9_\-]+", "_", raw.lower()).strip("_")
+    if ascii_slug and len(ascii_slug) >= 2:
+        return ascii_slug[:32]
+    import hashlib
+    return "v_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:8]
 
 
 def _resolve_pptx_variant(
     cat_entry: dict[str, Any] | None,
     variant_query: str | None,
+    theme: dict[str, Any] | None = None,
 ) -> tuple[str | None, dict[str, Any] | None]:
-    """Resolve optional --variant against a university's default pptx and pptx_variants.
-    Returns (resolved_variant_id_or_None_for_default, catalog_pptx_spec)."""
+    """Resolve optional --variant against a university/org's default pptx, catalog pptx_variants,
+    AND locally cached theme['pptx_variants'] (for workplace/user-saved multi-style templates).
+    Returns (resolved_variant_id_or_None_for_default, catalog_pptx_spec_or_None)."""
     sources = (cat_entry or {}).get("sources") or {}
     default_spec = sources.get("pptx")
     variants = sources.get("pptx_variants") or []
+    local_variants = (theme or {}).get("pptx_variants") or {}
     if not variant_query or not variant_query.strip():
         return None, default_spec
 
@@ -645,18 +683,34 @@ def _resolve_pptx_variant(
         ]
         if any(q == str(c).strip().lower() for c in def_cands if c):
             return None, default_spec
+    elif q == "default":
+        return None, None
 
-    # 2. Exact match against pptx_variants
+    # 2. Exact match against catalog pptx_variants
     for v in variants:
         cands = [v.get("id") or "", v.get("label") or "", *(v.get("aliases") or [])]
         if any(q == str(c).strip().lower() for c in cands if c):
             return v["id"], v
 
-    # 3. Substring match (e.g. user says "校园大图版" matching alias "校园大图" or label "校园实景大图版")
+    # 3. Exact match against locally cached user/org pptx_variants
+    for vid, vcfg in local_variants.items():
+        if not isinstance(vcfg, dict):
+            continue
+        cands = [vid, vcfg.get("label") or "", *(vcfg.get("aliases") or [])]
+        if any(q == str(c).strip().lower() for c in cands if c):
+            return vid, None
+
+    # 4. Substring match (catalog first, then local user/org variants, then default)
     for v in variants:
         cands = [v.get("id") or "", v.get("label") or "", *(v.get("aliases") or [])]
         if any((c and (q in str(c).lower() or str(c).lower() in q)) for c in cands):
             return v["id"], v
+    for vid, vcfg in local_variants.items():
+        if not isinstance(vcfg, dict):
+            continue
+        cands = [vid, vcfg.get("label") or "", *(vcfg.get("aliases") or [])]
+        if any((c and (q in str(c).lower() or str(c).lower() in q)) for c in cands):
+            return vid, None
     if isinstance(default_spec, dict):
         def_cands = [
             default_spec.get("variant_id") or "",
@@ -666,9 +720,9 @@ def _resolve_pptx_variant(
         if any((c and (q in str(c).lower() or str(c).lower() in q)) for c in def_cands):
             return None, default_spec
 
-    avail = ", ".join(f"{x['id']}({x['label']})" for x in _list_catalog_pptx_variants(cat_entry))
-    school_lbl = (cat_entry or {}).get("name_zh") or (cat_entry or {}).get("id") or "this school"
-    raise ValueError(f"Unknown PPTX variant '{variant_query}' for {school_lbl}. Available: {avail or 'default'}")
+    avail = ", ".join(f"{x['id']}({x['label']})" for x in _list_catalog_pptx_variants(cat_entry, theme))
+    org_lbl = (cat_entry or {}).get("name_zh") or (theme or {}).get("name_zh") or (cat_entry or {}).get("id") or "this organization"
+    raise ValueError(f"Unknown PPTX variant '{variant_query}' for {org_lbl}. Available: {avail or 'default'}")
 
 
 def _install_pptx_into_uni(
@@ -678,6 +732,8 @@ def _install_pptx_into_uni(
     source_repo: str,
     variant_id: str | None = None,
     source_key: str | None = None,
+    variant_label: str | None = None,
+    variant_aliases: list[str] | None = None,
 ) -> dict[str, Any]:
     if variant_id:
         rel_path = f"upstream/pptx/variants/{variant_id}/template.pptx"
@@ -698,6 +754,10 @@ def _install_pptx_into_uni(
     }
     if source_key:
         pptx_meta["catalog_source_id"] = source_key
+    if variant_label:
+        pptx_meta["label"] = variant_label
+    if variant_aliases:
+        pptx_meta["aliases"] = list(dict.fromkeys(variant_aliases))
     if variant_id:
         pptx_meta["upstream_pptx"] = upstream_url
         theme.setdefault("pptx_variants", {})[variant_id] = pptx_meta
@@ -1188,14 +1248,34 @@ def _discover_github_for_format(school_query: str, fmt: str, uni_dir: Path, them
     return {"ready": False, "source": "download_failed", "candidates": candidates}
 
 
+_WORKPLACE_ORG_RE = re.compile(
+    r"(?:公司|集团|科技|有限|股份|研究院|研究所|实验室|中心|部门|团队|事业部|银行|证券|保险|基金|医院|诊所|律所|事务所|工作室|工作室|政府|街道|社区|协会|工会|总局|分局|委员会|[省市区县].{0,8}[局委厅办处]|"
+    r"\b(?:inc\.?|corp\.?|ltd\.?|llc|co\.?|group|tech|studio|dept\.?|department|team|division|ministry|bureau|enterprise|bank|hospital)\b)",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_workplace_org(name: str) -> bool:
+    """Heuristically identify companies, departments, institutes, and government agencies
+    whose PPTX templates are private/internal rather than public university GitHub repos."""
+    s = name.strip()
+    if not s:
+        return False
+    if re.search(r"(?:大学|学院|高校|school|university|college|polytechnic)", s, re.IGNORECASE):
+        return False
+    return bool(_WORKPLACE_ORG_RE.search(s))
+
+
 def save_user_template(
     school_query: str,
     pptx_template: Path | None = None,
     beamer_template: Path | None = None,
     school_name: str | None = None,
+    variant: str | None = None,
 ) -> dict[str, Any]:
-    """Persistently cache a user-supplied school template (.pptx or Beamer .sty) under
-    ~/.cache/uni-slides/universities/<school_id>/ so future runs only need the school name."""
+    """Persistently cache a user-supplied university or workplace/organization template
+    (.pptx or Beamer .sty) under ~/.cache/uni-slides/universities/<id>/ so future runs only
+    need the school/org name (and optional --variant when storing multiple templates per org)."""
     cat_entry = find_catalog_entry(school_query)
     if cat_entry is not None:
         school_id = cat_entry["id"]
@@ -1215,7 +1295,8 @@ def save_user_template(
             slug = safe_slug(school_query).lower()
             if not slug or slug == "deck":
                 import hashlib
-                slug = "uni_" + hashlib.sha1(school_query.encode("utf-8")).hexdigest()[:8]
+                prefix = "org_" if _looks_like_workplace_org(school_query) else "uni_"
+                slug = prefix + hashlib.sha1(school_query.encode("utf-8")).hexdigest()[:8]
             school_id = slug
             seed_entry = {
                 "id": school_id,
@@ -1226,23 +1307,69 @@ def save_user_template(
     uni_dir = get_cache_unis_dir() / school_id
     uni_dir.mkdir(parents=True, exist_ok=True)
     theme = _load_or_init_theme(uni_dir, seed_entry)
+    if _looks_like_workplace_org(school_name or school_query):
+        theme["org_type"] = "workplace"
     if school_name:
         theme["name_zh"] = school_name
         if school_name not in theme.get("aliases", []):
             theme.setdefault("aliases", []).append(school_name)
 
     saved_formats: dict[str, Any] = {}
+    saved_variant_id: str | None = None
     if pptx_template:
         pptx_p = pptx_template.expanduser().resolve()
-        rep = _install_pptx_into_uni(pptx_p, uni_dir, theme, f"user_supplied:{pptx_p.name}")
-        saved_formats["pptx"] = {
-            "saved": True,
-            "template_path": str(uni_dir / "upstream" / "pptx" / "template.pptx"),
-            "template_kind": rep["template_kind"],
-        }
+        if variant and variant.strip():
+            # Reuse existing matching local variant id if updating the same named style
+            existing_vid = None
+            vq = variant.strip().lower()
+            for vid, vcfg in (theme.get("pptx_variants") or {}).items():
+                if isinstance(vcfg, dict):
+                    cands = [vid, vcfg.get("label") or "", *(vcfg.get("aliases") or [])]
+                    if any(vq == str(c).strip().lower() for c in cands if c):
+                        existing_vid = vid
+                        break
+            saved_variant_id = existing_vid or _normalize_user_variant_id(variant)
+            rep = _install_pptx_into_uni(
+                pptx_p,
+                uni_dir,
+                theme,
+                f"user_supplied:{pptx_p.name}",
+                variant_id=saved_variant_id,
+                variant_label=variant.strip(),
+                variant_aliases=[variant.strip(), saved_variant_id],
+            )
+            dst_tpl = uni_dir / "upstream" / "pptx" / "variants" / saved_variant_id / "template.pptx"
+            # If this org has NO default template yet, also populate default slot so bare --org works immediately!
+            default_dst = uni_dir / "upstream" / "pptx" / "template.pptx"
+            if not default_dst.exists():
+                _install_pptx_into_uni(
+                    pptx_p,
+                    uni_dir,
+                    theme,
+                    f"user_supplied:{pptx_p.name}",
+                    variant_id=None,
+                    variant_label=variant.strip(),
+                )
+            saved_formats["pptx"] = {
+                "saved": True,
+                "variant": saved_variant_id,
+                "variant_label": variant.strip(),
+                "template_path": str(dst_tpl),
+                "template_kind": rep["template_kind"],
+            }
+            marp_src = dst_tpl
+        else:
+            rep = _install_pptx_into_uni(pptx_p, uni_dir, theme, f"user_supplied:{pptx_p.name}")
+            marp_src = uni_dir / "upstream" / "pptx" / "template.pptx"
+            saved_formats["pptx"] = {
+                "saved": True,
+                "variant": "default",
+                "template_path": str(marp_src),
+                "template_kind": rep["template_kind"],
+            }
         # Also derive authentic Marp HTML theme from the user's real .pptx if no Marp CSS exists yet
         if theme.get("marp", {}).get("mode", "generic") in ("generic", "pptx_derived_marp"):
-            marp_res = _derive_marp_from_real_pptx(uni_dir / "upstream" / "pptx" / "template.pptx", uni_dir, theme)
+            marp_res = _derive_marp_from_real_pptx(marp_src, uni_dir, theme)
             saved_formats["html_derived"] = marp_res
 
     if beamer_template:
@@ -1270,24 +1397,34 @@ def save_user_template(
     return {
         "saved": True,
         "school_id": school_id,
+        "org_id": school_id,
         "name_zh": theme["name_zh"],
+        "selected_variant": saved_variant_id,
+        "available_pptx_variants": _list_catalog_pptx_variants(cat_entry, theme),
         "uni_dir": str(uni_dir),
         "formats": saved_formats,
     }
 
 
-def _make_intranet_prompt(name_zh: str, fmt: str, available_formats: list[str]) -> str:
+def _make_intranet_prompt(name_zh: str, fmt: str, available_formats: list[str], is_workplace: bool = False) -> str:
     alt_hint = ""
     if available_formats:
-        alt_hint = f"（该校目前已有可直接使用的公开格式：{', '.join(available_formats)}）"
+        alt_hint = f"（目前已有可直接使用的公开格式：{', '.join(available_formats)}）"
+    if is_workplace:
+        return (
+            f"尚未缓存「{name_zh}」的单位模板（企业/部门/机构模板通常为内部专有）。"
+            f"请直接把 {name_zh} 的官方 .pptx 模板发给我一次，我将原位套用并永久缓存到本机"
+            f"（支持同一单位按用途保存多套模板，如周报版/年终总结版/方案版），"
+            f"以后只需报单位名即可直接生成无 AI 味的 PPTX 与离线 HTML！"
+        )
     if fmt == "pptx":
         return (
-            f"未找到 {name_zh} 公开可下载的官方 .pptx 模板（很多高校仅在校内网提供）。"
-            f"请直接发送一份 {name_zh} 的 .pptx 模板给我，我将原位套用并自动缓存到本机，以后只需报学校名即可直接复用！{alt_hint}"
+            f"未找到 {name_zh} 公开可下载的官方 .pptx 模板（很多高校仅在校内网提供，企业/单位模板亦为内部专有）。"
+            f"请直接发送一份 {name_zh} 的 .pptx 模板给我，我将原位套用并自动缓存到本机，以后只需报名称即可直接复用！{alt_hint}"
         )
     return (
         f"未找到 {name_zh} 公开可下载的 {fmt} 真实模板。"
-        f"你可以直接发送本校的模板文件给我，或切换到该校已有真实模板的格式。{alt_hint}"
+        f"你可以直接发送本单位/本校的模板文件给我，或切换到已有真实模板的格式。{alt_hint}"
     )
 
 
@@ -1298,12 +1435,11 @@ def ensure_school_templates(
     search_github: bool = True,
     variant: str | None = None,
 ) -> dict[str, Any]:
-    """Resolve a university by name/alias and ensure real upstream templates are cached locally
-    under `~/.cache/uni-slides/universities/<id>/` (keeping the Skill dir read-only & lightweight)."""
+    """Resolve a university or workplace organization by name/alias and ensure real templates
+    are cached locally under `~/.cache/uni-slides/universities/<id>/`."""
     # 1. Resolve catalog entry first (exact ID/alias) so e.g. 'swufe' never collides with cached 'swu'
     cat_entry = find_catalog_entry(school_query)
-    selected_variant_id, selected_pptx_spec = _resolve_pptx_variant(cat_entry, variant)
-    expected_pptx_key = _pptx_source_key(selected_pptx_spec)
+    is_workplace = cat_entry is None and _looks_like_workplace_org(school_query)
     local_dir: Path | None = None
     try:
         local_dir = resolve_university_dir(cat_entry["id"] if cat_entry is not None else school_query)
@@ -1330,11 +1466,17 @@ def ensure_school_templates(
         slug = safe_slug(school_query).lower()
         if not slug or slug == "deck":
             import hashlib
-            slug = "uni_" + hashlib.sha1(school_query.encode("utf-8")).hexdigest()[:8]
+            prefix = "org_" if is_workplace else "uni_"
+            slug = prefix + hashlib.sha1(school_query.encode("utf-8")).hexdigest()[:8]
         school_id = slug
         cache_uni_dir = get_cache_unis_dir() / school_id
         theme = _load_or_init_theme(cache_uni_dir, {"id": school_id, "name_zh": school_query, "aliases": [school_query]})
         search_dirs = [cache_uni_dir]
+
+    if theme.get("org_type") == "workplace":
+        is_workplace = True
+    selected_variant_id, selected_pptx_spec = _resolve_pptx_variant(cat_entry, variant, theme=theme)
+    expected_pptx_key = _pptx_source_key(selected_pptx_spec)
 
     uni_dir = cache_uni_dir
     fmt_reports: dict[str, dict[str, Any]] = {}
@@ -1446,7 +1588,15 @@ def ensure_school_templates(
         avail_fmts = list(dict.fromkeys(avail_fmts))
         is_known_intranet_pptx = fmt == "pptx" and (cat_entry or {}).get("pptx_availability") == "intranet_only"
 
-        if not fetched and is_known_intranet_pptx:
+        if not fetched and is_workplace:
+            fmt_reports[fmt] = {
+                "ready": False,
+                "source": "private_org",
+                "requires_user_template": True,
+                "available_catalog_formats": avail_fmts,
+                "user_prompt": _make_intranet_prompt(theme["name_zh"], fmt, avail_fmts, is_workplace=True),
+            }
+        elif not fetched and is_known_intranet_pptx:
             fmt_reports[fmt] = {
                 "ready": False,
                 "source": "intranet_only",
@@ -1481,11 +1631,13 @@ def ensure_school_templates(
     return {
         "school_query": school_query,
         "school_id": school_id,
+        "org_id": school_id,
+        "org_type": "workplace" if is_workplace else "university",
         "name_zh": theme["name_zh"],
         "tier": (cat_entry or {}).get("tier"),
         "uni_dir": str(uni_dir),
         "selected_variant": selected_variant_id,
-        "available_pptx_variants": _list_catalog_pptx_variants(cat_entry),
+        "available_pptx_variants": _list_catalog_pptx_variants(cat_entry, theme),
         "formats": fmt_reports,
         "any_real_template_ready": any(v.get("ready") for v in fmt_reports.values()),
         "requires_user_template": any(v.get("requires_user_template") for v in fmt_reports.values()),
@@ -1494,9 +1646,9 @@ def ensure_school_templates(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Discover and auto-fetch real university PPTX / Marp (HTML) / Beamer (LaTeX) templates by school name."
+        description="Discover and auto-fetch real university or cached workplace PPTX / Marp (HTML) / Beamer (LaTeX) templates."
     )
-    parser.add_argument("--school", help="University name, short code, or alias (e.g. 北航, 武汉大学, NJU, 复旦)")
+    parser.add_argument("--school", "--org", dest="school", help="University or workplace/organization name, short code, or alias (e.g. 复旦, 武汉大学, 星辰科技)")
     parser.add_argument("--format", dest="formats", default="html,pptx,latex", help="Comma-separated formats: html,pptx,latex")
     parser.add_argument("--variant", default=None, help="Optional PPTX template style variant id/alias (e.g. campus_photo)")
     parser.add_argument("--auto-fetch", action="store_true", help="Automatically download and register discovered templates")
