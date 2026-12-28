@@ -221,12 +221,19 @@ def load_theme(
         theme = json.loads(tp.read_text(encoding="utf-8"))
         sid = theme.get("id") or base_dir.name
         cache_uni_dir = (get_cache_unis_dir() / sid).resolve()
-        # If cache holds a newer/enriched theme.json for this school (e.g. newly discovered format or variants), overlay it
+        # If cache holds a newer/enriched theme.json for this school (e.g. newly discovered format or variants), overlay it,
+        # unless the bundled theme.json migrated to a newer catalog_source_id (and cache is not a user_supplied override).
         cached_tp = cache_uni_dir / "theme.json"
         if cached_tp.exists() and cached_tp.resolve() != tp.resolve():
             try:
                 cached_theme = json.loads(cached_tp.read_text(encoding="utf-8"))
+                bundled_src = (theme.get("pptx") or {}).get("catalog_source_id")
+                cached_src = (cached_theme.get("pptx") or {}).get("catalog_source_id")
+                cached_up = str((cached_theme.get("official_resources") or {}).get("upstream_pptx", ""))
+                skip_stale_pptx = bool(bundled_src and cached_src != bundled_src and not cached_up.startswith("user_supplied:"))
                 for section_key in ("pptx", "pptx_variants", "marp", "latex", "branding", "official_resources"):
+                    if section_key == "pptx" and skip_stale_pptx:
+                        continue
                     if cached_theme.get(section_key):
                         theme.setdefault(section_key, {}).update(
                             {k: v for k, v in cached_theme[section_key].items() if v is not None}

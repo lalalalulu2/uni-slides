@@ -405,24 +405,24 @@ def _add_native_table(
     body_font = theme["typography"]["pptx_body_font"]
 
     # Scale font sizes for canvas size AND auto-shrink if cell wrapping would exceed `h`
-    hdr_pt = max(8.5, 13.0 * scale)
-    body_pt = max(8.0, 12.5 * scale)
+    hdr_pt = max(9.5, 15.5 * scale)
+    body_pt = max(9.0, 14.5 * scale)
     col_w_pt = max(36.0, (w / n_cols) * 72.0 - 10.0)
 
     def _est_table_h_in(h_pt: float, b_pt: float) -> float:
-        pad_in = 0.08 * scale
+        pad_in = 0.10 * scale
         hdr_lines = max((max(1, math.ceil((_text_ems(_clean_md_inline(c)) * h_pt) / col_w_pt)) for c in headers), default=1)
-        tot = max(0.32 * scale, (hdr_lines * h_pt * 1.25) / 72.0 + pad_in)
+        tot = max(0.38 * scale, (hdr_lines * h_pt * 1.25) / 72.0 + pad_in)
         for rv in rows:
             rl = max((max(1, math.ceil((_text_ems(_clean_md_inline(c)) * b_pt) / col_w_pt)) for c in rv), default=1)
-            tot += max(0.28 * scale, (rl * b_pt * 1.25) / 72.0 + pad_in)
+            tot += max(0.34 * scale, (rl * b_pt * 1.25) / 72.0 + pad_in)
         return tot
 
-    while _est_table_h_in(hdr_pt, body_pt) > h * 0.95 and body_pt > 8.0:
-        hdr_pt = max(8.5, hdr_pt * 0.92)
-        body_pt = max(8.0, body_pt * 0.92)
+    while _est_table_h_in(hdr_pt, body_pt) > h * 0.95 and body_pt > 9.0:
+        hdr_pt = max(9.5, hdr_pt * 0.92)
+        body_pt = max(9.0, body_pt * 0.92)
 
-    tbl_h = min(h, max(_est_table_h_in(hdr_pt, body_pt), 0.44 * scale * n_rows))
+    tbl_h = min(h, max(_est_table_h_in(hdr_pt, body_pt), 0.50 * scale * n_rows))
     table_shape = slide.shapes.add_table(n_rows, n_cols, Inches(x), Inches(y), Inches(w), Inches(tbl_h))
     table = table_shape.table
     per_row_h = Inches(tbl_h / max(n_rows, 1))
@@ -543,8 +543,8 @@ def _fill_plain_bullets(
     tf: Any,
     bullets: list[Any],
     theme: dict[str, Any],
-    base_size: float = 15.0,
-    sub_size: float = 12.5,
+    base_size: float = 18.5,
+    sub_size: float = 15.0,
     box_w_in: float | None = None,
     box_h_in: float | None = None,
     scale: float = 1.0,
@@ -561,10 +561,10 @@ def _fill_plain_bullets(
     body_font = theme["typography"]["pptx_body_font"]
     norm_bullets = [normalize_bullet(raw) for raw in bullets]
 
-    eff_base = max(8.5, base_size * scale)
-    eff_sub = max(7.5, sub_size * scale)
-    sp_main = max(3.0, 7.0 * scale)
-    sp_sub = max(2.0, 4.0 * scale)
+    eff_base = max(9.5, base_size * scale)
+    eff_sub = max(8.5, sub_size * scale)
+    sp_main = max(4.0, 9.5 * scale)
+    sp_sub = max(2.5, 5.5 * scale)
 
     # Dynamic height-fit check so dense bullets never overflow out of box_h_in
     if box_w_in and box_h_in and box_w_in > 0.5 and box_h_in > 0.4 and norm_bullets:
@@ -664,15 +664,15 @@ def _populate_plain_body(
         tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
         tf = tb.text_frame
         tf.word_wrap = True
-        title_pt = max(10.0, 17.5 * sc)
-        desc_pt = max(8.5, 12.5 * sc)
-        sp_title = max(4.0, 12.0 * sc)
-        sp_desc = max(3.0, 8.0 * sc)
+        title_pt = max(11.0, 20.5 * sc)
+        desc_pt = max(9.5, 14.5 * sc)
+        sp_title = max(4.0, 14.0 * sc)
+        sp_desc = max(3.0, 10.0 * sc)
         # Shrink if TOC items exceed box height
         if items and h > 0.5:
             usable_w = max(40.0, w * 72.0 - 12.0)
             usable_h = h * 72.0 * 0.94
-            while title_pt > 10.0:
+            while title_pt > 11.0:
                 est = 0.0
                 for it in items:
                     est += max(1, math.ceil((_text_ems("00   " + _clean_md_inline(it.get("title", ""))) * title_pt) / usable_w)) * title_pt * 1.3 + sp_title
@@ -680,8 +680,8 @@ def _populate_plain_body(
                         est += max(1, math.ceil((_text_ems("       " + _clean_md_inline(it["desc"])) * desc_pt) / usable_w)) * desc_pt * 1.25 + sp_desc
                 if est <= usable_h:
                     break
-                title_pt = max(10.0, title_pt * 0.92)
-                desc_pt = max(8.5, desc_pt * 0.92)
+                title_pt = max(11.0, title_pt * 0.92)
+                desc_pt = max(9.5, desc_pt * 0.92)
                 sp_title = max(3.0, sp_title * 0.88)
                 sp_desc = max(2.0, sp_desc * 0.88)
         for i, item in enumerate(items):
@@ -704,13 +704,13 @@ def _populate_plain_body(
     elif layout == "content":
         cur_y = y
         if slide_ir.get("lead"):
-            lead_h = 0.44 * sc
-            _fit_tb(x, cur_y, w, lead_h, slide_ir["lead"], body_font, 15.0, "#1A1A1A", bold=True)
-            cur_y += lead_h + 0.06 * sc
-        note_h = (0.50 * sc) if slide_ir.get("callout") else 0.0
+            lead_h = 0.50 * sc
+            _fit_tb(x, cur_y, w, lead_h, slide_ir["lead"], body_font, 18.0, "#1A1A1A", bold=True)
+            cur_y += lead_h + 0.08 * sc
+        note_h = (0.56 * sc) if slide_ir.get("callout") else 0.0
         bl_h = max(0.8 * sc, (y + h) - cur_y - note_h - 0.08 * sc)
         tb = slide.shapes.add_textbox(Inches(x), Inches(cur_y), Inches(w), Inches(bl_h))
-        _fill_plain_bullets(tb.text_frame, slide_ir.get("bullets", []), theme, box_w_in=w, box_h_in=bl_h, scale=sc, dark_bg=dark_bg)
+        _fill_plain_bullets(tb.text_frame, slide_ir.get("bullets", []), theme, base_size=18.5, sub_size=15.0, box_w_in=w, box_h_in=bl_h, scale=sc, dark_bg=dark_bg)
         if slide_ir.get("callout"):
             co = slide_ir["callout"]
             _fit_tb(
@@ -720,37 +720,37 @@ def _populate_plain_body(
                 note_h,
                 f"{co.get('title', '要点')}：{co.get('text', '')}",
                 body_font,
-                12.5,
+                14.5,
                 colors["primary"],
             )
 
     elif layout == "two_column":
         gap = 0.42 * sc
         cw = (w - gap) / 2.0
-        note_h = (0.48 * sc) if slide_ir.get("callout") else 0.0
+        note_h = (0.54 * sc) if slide_ir.get("callout") else 0.0
         ch = h - note_h - (0.08 * sc if note_h else 0.0)
         for col_i, side_key in enumerate(("left", "right")):
             blk = slide_ir.get(side_key) or {}
             cx = x + col_i * (cw + gap)
             cy = y
             if blk.get("title"):
-                th = 0.36 * sc
-                _fit_tb(cx, cy, cw, th, blk["title"], head_font, 15.5, colors["primary"], bold=True)
-                cy += th + 0.06 * sc
+                th = 0.42 * sc
+                _fit_tb(cx, cy, cw, th, blk["title"], head_font, 18.5, colors["primary"], bold=True)
+                cy += th + 0.08 * sc
             if blk.get("text"):
-                txh = 0.58 * sc
-                _fit_tb(cx, cy, cw, txh, blk["text"], body_font, 13.5, "#222222")
-                cy += txh + 0.05 * sc
+                txh = 0.66 * sc
+                _fit_tb(cx, cy, cw, txh, blk["text"], body_font, 16.0, "#222222")
+                cy += txh + 0.06 * sc
             rem_h = max(0.7 * sc, (y + ch) - cy)
             if blk.get("bullets"):
                 tb = slide.shapes.add_textbox(Inches(cx), Inches(cy), Inches(cw), Inches(rem_h))
-                _fill_plain_bullets(tb.text_frame, blk["bullets"], theme, base_size=13.5, sub_size=11.5, box_w_in=cw, box_h_in=rem_h, scale=sc)
+                _fill_plain_bullets(tb.text_frame, blk["bullets"], theme, base_size=16.0, sub_size=13.5, box_w_in=cw, box_h_in=rem_h, scale=sc, dark_bg=dark_bg)
             elif blk.get("code"):
-                cap_h = (0.28 * sc) if blk.get("caption") else 0.0
+                cap_h = (0.32 * sc) if blk.get("caption") else 0.0
                 code_h = max(0.7 * sc, rem_h - cap_h - 0.04 * sc)
-                _fit_tb(cx, cy, cw, code_h, blk["code"], "Consolas", 11.0, "#1F2328", min_pt=7.0)
+                _fit_tb(cx, cy, cw, code_h, blk["code"], "Consolas", 13.0, "#1F2328", min_pt=8.0)
                 if blk.get("caption"):
-                    _fit_tb(cx, y + ch - cap_h, cw, cap_h, blk["caption"], body_font, 10.5, "#595959", align=PP_ALIGN.CENTER, min_pt=7.5)
+                    _fit_tb(cx, y + ch - cap_h, cw, cap_h, blk["caption"], body_font, 12.5, "#595959", align=PP_ALIGN.CENTER, min_pt=8.5)
             elif blk.get("chart") or blk.get("image"):
                 img_p = (
                     render_chart_png(blk["chart"], theme, cache_dir, f"s{idx+1}_{side_key}")
@@ -758,50 +758,50 @@ def _populate_plain_body(
                     else resolve_slide_image(blk.get("image"), ir_dir)
                 )
                 if img_p:
-                    cap_h = (0.28 * sc) if blk.get("caption") else 0.0
+                    cap_h = (0.32 * sc) if blk.get("caption") else 0.0
                     _add_picture_fit(slide, img_p, cx, cy, cw, max(0.7 * sc, rem_h - cap_h - 0.06 * sc))
                     if blk.get("caption"):
-                        _fit_tb(cx, y + ch - cap_h, cw, cap_h, blk["caption"], body_font, 10.5, "#595959", align=PP_ALIGN.CENTER, min_pt=7.5)
+                        _fit_tb(cx, y + ch - cap_h, cw, cap_h, blk["caption"], body_font, 12.5, "#595959", align=PP_ALIGN.CENTER, min_pt=8.5)
         if slide_ir.get("callout"):
             co = slide_ir["callout"]
-            _fit_tb(x, y + h - note_h, w, note_h, f"{co.get('title', '注')}：{co.get('text', '')}", body_font, 12.5, colors["primary"])
+            _fit_tb(x, y + h - note_h, w, note_h, f"{co.get('title', '注')}：{co.get('text', '')}", body_font, 14.5, colors["primary"])
 
     elif layout == "cards":
         cards = slide_ir.get("cards", [])
         n = max(1, min(len(cards), 4))
-        gap = 0.32 * sc
+        gap = 0.34 * sc
         cw = (w - gap * (n - 1)) / n
-        note_h = (0.48 * sc) if slide_ir.get("callout") else 0.0
+        note_h = (0.54 * sc) if slide_ir.get("callout") else 0.0
         ch = h - note_h - (0.08 * sc if note_h else 0.0)
         for i, c in enumerate(cards[:4]):
             cx = x + i * (cw + gap)
             cy = y
             num_txt = c.get("badge") or f"{i + 1:02d}"
-            th = 0.38 * sc
-            _fit_tb(cx, cy, cw, th, f"{num_txt}  {c.get('title', '')}", head_font, 15.0, colors["primary"], bold=True)
-            cy += th + 0.05 * sc
+            th = 0.44 * sc
+            _fit_tb(cx, cy, cw, th, f"{num_txt}  {c.get('title', '')}", head_font, 18.0, colors["primary"], bold=True)
+            cy += th + 0.08 * sc
             if c.get("metric"):
-                mh = 0.38 * sc
-                _fit_tb(cx, cy, cw, mh, c["metric"], head_font, 17.0, "#1A1A1A", bold=True)
-                cy += mh + 0.04 * sc
+                mh = 0.46 * sc
+                _fit_tb(cx, cy, cw, mh, c["metric"], head_font, 22.0, "#1A1A1A", bold=True)
+                cy += mh + 0.06 * sc
             rem_h = max(0.6 * sc, (y + ch) - cy)
             if c.get("text"):
-                _fit_tb(cx, cy, cw, rem_h, c["text"], body_font, 13.0, "#333333")
+                _fit_tb(cx, cy, cw, rem_h, c["text"], body_font, 15.5, "#333333")
             elif c.get("bullets"):
                 tb = slide.shapes.add_textbox(Inches(cx), Inches(cy), Inches(cw), Inches(rem_h))
-                _fill_plain_bullets(tb.text_frame, c["bullets"], theme, base_size=12.5, sub_size=11.0, box_w_in=cw, box_h_in=rem_h, scale=sc)
+                _fill_plain_bullets(tb.text_frame, c["bullets"], theme, base_size=15.0, sub_size=13.0, box_w_in=cw, box_h_in=rem_h, scale=sc, dark_bg=dark_bg)
         if slide_ir.get("callout"):
             co = slide_ir["callout"]
-            _fit_tb(x, y + h - note_h, w, note_h, f"{co.get('title', '小结')}：{co.get('text', '')}", body_font, 12.5, colors["primary"])
+            _fit_tb(x, y + h - note_h, w, note_h, f"{co.get('title', '小结')}：{co.get('text', '')}", body_font, 14.5, colors["primary"])
 
     elif layout == "table":
         tbl_spec = slide_ir.get("table") or {}
-        note_h = (0.48 * sc) if slide_ir.get("callout") else 0.0
+        note_h = (0.54 * sc) if slide_ir.get("callout") else 0.0
         cur_y = y
         if tbl_spec.get("caption"):
-            caph = 0.30 * sc
-            _fit_tb(x, cur_y, w, caph, tbl_spec["caption"], body_font, 11.5, "#4A4A4A", align=PP_ALIGN.CENTER)
-            cur_y += caph + 0.05 * sc
+            caph = 0.34 * sc
+            _fit_tb(x, cur_y, w, caph, tbl_spec["caption"], body_font, 13.5, "#4A4A4A", align=PP_ALIGN.CENTER)
+            cur_y += caph + 0.06 * sc
         avail_tbl_h = max(1.0 * sc, (y + h) - cur_y - note_h - (0.10 * sc if note_h else 0.04 * sc))
         _add_native_table(
             slide,
@@ -815,7 +815,7 @@ def _populate_plain_body(
         )
         if slide_ir.get("callout"):
             co = slide_ir["callout"]
-            _fit_tb(x, y + h - note_h, w, note_h, f"{co.get('title', '结论')}：{co.get('text', '')}", body_font, 12.5, colors["primary"])
+            _fit_tb(x, y + h - note_h, w, note_h, f"{co.get('title', '结论')}：{co.get('text', '')}", body_font, 14.5, colors["primary"])
 
     elif layout == "figure":
         fig = slide_ir.get("figure") or {}
@@ -825,53 +825,53 @@ def _populate_plain_body(
             else resolve_slide_image(fig.get("path"), ir_dir)
         )
         takeaways = fig.get("takeaways", [])
-        cap_h = (0.30 * sc) if fig.get("caption") else 0.0
+        cap_h = (0.34 * sc) if fig.get("caption") else 0.0
         if takeaways:
-            fig_w = w * 0.60
+            fig_w = w * 0.58
             side_x = x + fig_w + 0.30 * sc
             side_w = w - fig_w - 0.30 * sc
             if img_p:
                 _add_picture_fit(slide, img_p, x, y, fig_w, max(0.8 * sc, h - cap_h - 0.06 * sc))
             if fig.get("caption"):
-                _fit_tb(x, y + h - cap_h, fig_w, cap_h, fig["caption"], body_font, 10.5, "#595959", align=PP_ALIGN.CENTER, min_pt=7.5)
-            hdr_h = 0.34 * sc
-            _fit_tb(side_x, y + 0.04 * sc, side_w, hdr_h, "分析要点", head_font, 15.0, colors["primary"], bold=True)
-            bl_y = y + hdr_h + 0.10 * sc
+                _fit_tb(x, y + h - cap_h, fig_w, cap_h, fig["caption"], body_font, 12.5, "#595959", align=PP_ALIGN.CENTER, min_pt=8.5)
+            hdr_h = 0.40 * sc
+            _fit_tb(side_x, y + 0.04 * sc, side_w, hdr_h, "分析要点", head_font, 18.0, colors["primary"], bold=True)
+            bl_y = y + hdr_h + 0.12 * sc
             bl_h = max(0.8 * sc, (y + h) - bl_y)
             tb = slide.shapes.add_textbox(Inches(side_x), Inches(bl_y), Inches(side_w), Inches(bl_h))
-            _fill_plain_bullets(tb.text_frame, takeaways, theme, base_size=13.5, sub_size=11.5, box_w_in=side_w, box_h_in=bl_h, scale=sc)
+            _fill_plain_bullets(tb.text_frame, takeaways, theme, base_size=16.0, sub_size=13.5, box_w_in=side_w, box_h_in=bl_h, scale=sc, dark_bg=dark_bg)
         else:
             if img_p:
                 _add_picture_fit(slide, img_p, x, y, w, max(0.8 * sc, h - cap_h - 0.06 * sc))
             if fig.get("caption"):
-                _fit_tb(x, y + h - cap_h, w, cap_h, fig["caption"], body_font, 11.0, "#595959", align=PP_ALIGN.CENTER, min_pt=7.5)
+                _fit_tb(x, y + h - cap_h, w, cap_h, fig["caption"], body_font, 13.0, "#595959", align=PP_ALIGN.CENTER, min_pt=8.5)
 
     elif layout == "formula":
         fm = slide_ir.get("formula") or {}
         cur_y = y
-        note_h = (min(0.44 * sc, h * 0.16)) if fm.get("note") else 0.0
+        note_h = (min(0.50 * sc, h * 0.16)) if fm.get("note") else 0.0
         if fm.get("description"):
-            dh = min(0.36 * sc, h * 0.14)
-            _fit_tb(x, cur_y, w, dh, fm["description"], body_font, 14.0, "#1A1A1A", bold=True)
-            cur_y += dh + 0.05 * sc
+            dh = min(0.42 * sc, h * 0.14)
+            _fit_tb(x, cur_y, w, dh, fm["description"], body_font, 16.5, "#1A1A1A", bold=True)
+            cur_y += dh + 0.06 * sc
         avail_after_desc = max(0.8 * sc, (y + h) - cur_y - note_h)
-        eq_h = min(1.15 * sc, max(0.50 * sc, avail_after_desc * 0.34))
+        eq_h = min(1.25 * sc, max(0.55 * sc, avail_after_desc * 0.34))
         formula_png = _render_formula_png(fm.get("latex", ""), cache_dir)
         if formula_png and formula_png.exists():
             _add_picture_fit(slide, formula_png, x + 0.20 * sc, cur_y, w - 0.40 * sc, eq_h)
         else:
-            _fit_tb(x + 0.20 * sc, cur_y, w - 0.40 * sc, eq_h, fm.get("latex", ""), "Consolas", 14.0, "#1A1A1A", align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
-        cur_y += eq_h + 0.10 * sc
+            _fit_tb(x + 0.20 * sc, cur_y, w - 0.40 * sc, eq_h, fm.get("latex", ""), "Consolas", 16.0, "#1A1A1A", align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
+        cur_y += eq_h + 0.12 * sc
 
         symbols = fm.get("symbols", [])
         if symbols:
             sym_bullets = [{"label": _pretty_math_unicode(s.get("symbol", "")), "text": s.get("meaning", "")} for s in symbols]
             # Strictly cap sym_h so it NEVER overlaps the bottom note!
-            sym_h = max(0.35 * sc, (y + h) - cur_y - note_h - (0.06 * sc if note_h else 0.0))
+            sym_h = max(0.40 * sc, (y + h) - cur_y - note_h - (0.06 * sc if note_h else 0.0))
             tb = slide.shapes.add_textbox(Inches(x), Inches(cur_y), Inches(w), Inches(sym_h))
-            _fill_plain_bullets(tb.text_frame, sym_bullets, theme, base_size=13.0, sub_size=11.5, box_w_in=w, box_h_in=sym_h, scale=sc)
+            _fill_plain_bullets(tb.text_frame, sym_bullets, theme, base_size=15.5, sub_size=13.5, box_w_in=w, box_h_in=sym_h, scale=sc, dark_bg=dark_bg)
         if fm.get("note"):
-            _fit_tb(x, y + h - note_h, w, note_h, f"说明：{fm['note']}", body_font, 12.0, "#4A4A4A")
+            _fit_tb(x, y + h - note_h, w, note_h, f"说明：{fm['note']}", body_font, 14.0, "#4A4A4A")
 
     elif layout == "timeline":
         steps = slide_ir.get("timeline", [])
@@ -880,7 +880,7 @@ def _populate_plain_body(
             for st in steps
         ]
         tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
-        _fill_plain_bullets(tb.text_frame, bullets, theme, base_size=14.5, sub_size=12.5, box_w_in=w, box_h_in=h, scale=sc)
+        _fill_plain_bullets(tb.text_frame, bullets, theme, base_size=17.5, sub_size=14.5, box_w_in=w, box_h_in=h, scale=sc, dark_bg=dark_bg)
 
     elif layout == "references":
         refs = slide_ir.get("references", [])
@@ -891,15 +891,15 @@ def _populate_plain_body(
         for i, r in enumerate(refs):
             cleaned_ref = re.sub(r"^\s*\[\d+\]\s*", "", str(r))
             ref_lines.append(f"[{i + 1}]  {_clean_md_inline(cleaned_ref)}")
-        ref_pt = _fit_font_size_for_box(ref_lines, max(8.0, 12.5 * sc), w * 72.0, h * 72.0, min_pt=7.5, line_factor=1.35)
-        sp_ref = max(2.0, 6.0 * sc * (ref_pt / max(12.5 * sc, 1.0)))
+        ref_pt = _fit_font_size_for_box(ref_lines, max(9.5, 14.0 * sc), w * 72.0, h * 72.0, min_pt=8.5, line_factor=1.35)
+        sp_ref = max(3.0, 8.0 * sc * (ref_pt / max(14.0 * sc, 1.0)))
         for i, line in enumerate(ref_lines):
             p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
             p.space_after = Pt(sp_ref)
-            p.line_spacing = 1.18
+            p.line_spacing = 1.22
             r = p.add_run()
             r.text = line
-            _set_text_style(r, body_font, ref_pt, "#222222")
+            _set_text_style(r, body_font, ref_pt, ink_fg if dark_bg else "#222222")
 
 
 def _add_speaker_notes(slide: Any, slide_ir: dict[str, Any]) -> None:
@@ -1239,8 +1239,10 @@ def _render_slide_master_layout(
                     lh = (lsh.height or 0) / 914400.0
                     if lw > w_in * 0.78 and lh > h_in * 0.65:
                         continue
-                    # Top full/wide header banner
+                    # Top full/wide header banner OR top-band decorative text label (e.g. SWPU layout `目录`/`CONTENTS`)
                     if lt < 0.45 * sy and 0.35 * sy < lh < 2.2 * sy and lw > w_in * 0.45:
+                        bb = max(bb, lt + lh)
+                    elif lsh.has_text_frame and lsh.text_frame.text.strip() and lt < 1.0 * sy and lh < 1.2 * sy and ll < w_in * 0.65:
                         bb = max(bb, lt + lh)
                     # Left vertical decorative panel (e.g. SJTU `1_目录-1` left panel 0..3.56 in)
                     if ll < 0.25 * sx and 0.6 * sx < lw < 4.5 * sx and lh > 4.8 * sy:
@@ -1541,6 +1543,17 @@ def _render_slide_master_layout(
         top_y = max(min_top_y, t_bottom + 0.18 * sy + extra_wrap_pad)
         avail_h = max(1.4 * sy, h_in - top_y - bottom_guard)
         body_box = (left_x, top_y, w_in - left_x - 0.64 * sx, avail_h)
+    elif slide_ir.get("title"):
+        # Master layout lacks a Title placeholder on Step 7 (e.g. CUC/SNNU/HAINANU/SWPU) -> synthesize clean header title!
+        _, _, right_logo = _layout_chrome_margins(slide)
+        t_y = max(0.32 * sy, banner_bottom + 0.12 * sy) if banner_bottom > 0 else 0.32 * sy
+        t_w = max(3.5 * sx, right_logo - left_x - 0.25 * sx)
+        t_sz = _fit_font_size_for_box([slide_ir["title"]], max(15.0, 23.0 * scale), t_w * 72.0, None, min_pt=max(13.0, 17.0 * scale), max_lines=1)
+        _add_textbox(slide, left_x, t_y, t_w, 0.58 * sy, slide_ir["title"], theme["typography"]["pptx_heading_font"], t_sz, theme["colors"]["primary"], bold=True)
+        t_bottom = t_y + 0.58 * sy
+        top_y = max(min_top_y, t_bottom + 0.16 * sy)
+        avail_h = max(1.4 * sy, h_in - top_y - bottom_guard)
+        body_box = (left_x, top_y, w_in - left_x - 0.64 * sx, avail_h)
     if bodies:
         b0 = bodies[0]
         b_left = max(0.35 * sx, left_sb + 0.25 * sx, (b0.left or 0) / 914400.0)
@@ -1634,6 +1647,46 @@ def _get_shape_font_sz(shape: Any) -> int:
     return 1800
 
 
+def _set_shape_uniform_font_pt(shape: Any, target_pt: float) -> None:
+    """Apply an exact uniform font size (in pt) to every text run inside a shape."""
+    if not shape.has_text_frame or target_pt <= 0:
+        return
+    sz_str = str(int(round(target_pt * 100)))
+    txBody = shape.text_frame._txBody
+    for p_el in txBody.findall(qn("a:p")):
+        for r_el in p_el.findall(qn("a:r")):
+            rPr = r_el.find(qn("a:rPr"))
+            if rPr is None:
+                rPr = etree.Element(qn("a:rPr"))
+                r_el.insert(0, rPr)
+            rPr.attrib["sz"] = sz_str
+
+
+def _unify_row_font_sizes(row_entries: list[tuple[Any, float, float, float | None, float]], y_tol: float) -> None:
+    """Group sibling single-line pills/meta boxes sitting on the same horizontal row with similar
+    original template font sizes and unify their fitted size to the row minimum."""
+    valid = [(sh, by, bh, pt, orig_pt) for sh, by, bh, pt, orig_pt in row_entries if pt is not None and pt > 0]
+    if len(valid) < 2:
+        return
+    groups: list[list[tuple[Any, float, float, float, float]]] = []
+    for item in sorted(valid, key=lambda x: x[1]):
+        placed = False
+        for g in groups:
+            o_ratio = max(item[4], g[0][4]) / max(min(item[4], g[0][4]), 1.0)
+            if abs(item[1] - g[0][1]) <= y_tol and abs(item[2] - g[0][2]) <= max(0.20, y_tol) and o_ratio <= 1.35:
+                g.append(item)
+                placed = True
+                break
+        if not placed:
+            groups.append([item])
+    for g in groups:
+        if len(g) >= 2:
+            uni_pt = min(x[3] for x in g)
+            for sh, _, _, pt, _ in g:
+                if pt > uni_pt + 0.2:
+                    _set_shape_uniform_font_pt(sh, uni_pt)
+
+
 def _replace_text_preserve_style(
     shape: Any,
     lines: str | list[str],
@@ -1641,16 +1694,18 @@ def _replace_text_preserve_style(
     fit_height_pt: float | None = None,
     min_sz_pt: float = 11.0,
     max_lines: int | None = None,
-) -> None:
+    max_sz_pt: float | None = None,
+) -> float | None:
     """Replace a shape's text while keeping the template's exact <a:pPr> and <a:rPr> XML,
-    auto-shrinking font size cleanly if text would overflow fit_width_pt or fit_height_pt."""
+    auto-shrinking font size cleanly if text would overflow fit_width_pt or fit_height_pt.
+    Returns the effective first-line font size in pt (when known)."""
     if not shape.has_text_frame:
-        return
+        return None
     txBody = shape.text_frame._txBody
     existing_ps = txBody.findall(qn("a:p"))
     if not existing_ps:
         shape.text_frame.text = lines if isinstance(lines, str) else "\n".join(lines)
-        return
+        return None
 
     # Ensure word wrap is enabled so long strings never run horizontally off-slide
     bodyPr = txBody.find(qn("a:bodyPr"))
@@ -1685,13 +1740,15 @@ def _replace_text_preserve_style(
 
     clean_lines = [_clean_md_inline(ln) for ln in line_list]
 
-    # Compute uniform fitted font size across all lines if bounding dimensions were provided
+    # Compute uniform fitted font size across all lines if bounding dimensions or max_sz_pt were provided
     fitted_sz_0: int | None = None
     fitted_sz_1: int | None = None
-    if fit_width_pt and fit_width_pt > 20.0:
-        r0 = style0[1]
-        r1 = style1[1]
-        orig0_pt = (int(r0.attrib["sz"]) / 100.0) if (r0 is not None and "sz" in r0.attrib) else None
+    r0 = style0[1]
+    r1 = style1[1]
+    orig0_pt = (int(r0.attrib["sz"]) / 100.0) if (r0 is not None and "sz" in r0.attrib) else None
+    effective_pt: float | None = orig0_pt
+
+    if (fit_width_pt and fit_width_pt > 20.0) or max_sz_pt is not None:
         # When placeholders inherit font size from slide_layout/slide_master (no explicit `sz` on <a:rPr>,
         # e.g. HKU Slide 0 `标题 1` or HKUST-GZ `Title 1`), infer inherited size so height-fit STILL runs!
         if orig0_pt is None:
@@ -1705,20 +1762,25 @@ def _replace_text_preserve_style(
                     else:
                         orig0_pt = 18.0
                 else:
-                    orig0_pt = 20.0
+                    orig0_pt = 18.0
             except Exception:
-                orig0_pt = 24.0
+                orig0_pt = 20.0
         orig1_pt = (int(r1.attrib["sz"]) / 100.0) if (r1 is not None and "sz" in r1.attrib) else orig0_pt
         if orig0_pt is not None:
-            new0_pt = _fit_font_size_for_box(
-                clean_lines,
-                orig0_pt,
-                box_w_pt=fit_width_pt,
-                box_h_pt=fit_height_pt,
-                min_pt=min(min_sz_pt, orig0_pt),
-                max_lines=max_lines,
-            )
-            if new0_pt < orig0_pt - 0.3:
+            start_pt = min(orig0_pt, max_sz_pt) if max_sz_pt is not None else orig0_pt
+            if fit_width_pt and fit_width_pt > 20.0:
+                new0_pt = _fit_font_size_for_box(
+                    clean_lines,
+                    start_pt,
+                    box_w_pt=fit_width_pt,
+                    box_h_pt=fit_height_pt,
+                    min_pt=min(min_sz_pt, start_pt),
+                    max_lines=max_lines,
+                )
+            else:
+                new0_pt = start_pt
+            effective_pt = new0_pt
+            if new0_pt < orig0_pt - 0.3 or (max_sz_pt is not None and orig0_pt > max_sz_pt + 0.3):
                 fitted_sz_0 = int(round(new0_pt * 100))
                 if orig1_pt is not None:
                     ratio = new0_pt / max(orig0_pt, 1.0)
@@ -1741,6 +1803,7 @@ def _replace_text_preserve_style(
             r_el.append(rPr_new)
         t_el = etree.SubElement(r_el, qn("a:t"))
         t_el.text = clean_line
+    return effective_pt
 
 
 def _is_decorative_text_shape(sh: Any, sw_in: float, sh_in: float, txt: str, w_in: float, h_in: float) -> bool:
@@ -1840,10 +1903,14 @@ def _fill_cloned_cover(
     date = meta.get("date", "")
     sx = w_in / 13.333
     sy = h_in / 7.5
+    scale = max(0.45, min(2.25, min(sx, sy)))
 
-    candidates: list[tuple[Any, tuple[float, float, float, float]]] = []
+    candidates: list[tuple[Any, tuple[float, float, float, float], float]] = []
     title_done = False
+    title_final_pt: float | None = None
     sub_done = False
+    sub_shapes: list[tuple[Any, float | None]] = []
+    meta_row_shapes: list[tuple[Any, float, float, float | None, float]] = []
     author_done = False
     advisor_done = False
     date_done = False
@@ -1932,11 +1999,15 @@ def _fill_cloned_cover(
             or txt.strip().lower() in ("title", "presentation title", "click to add title")
             or txt.strip().lower().startswith("presentation title")
         ):
-            _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=16.0)
+            title_final_pt = _replace_text_preserve_style(
+                sh, title, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=16.0 * scale, max_sz_pt=42.0 * scale
+            )
             title_done = True
             continue
         if re.search(r"xxx学院|xxx专业|general\s+reporting|ppt\s+defense\s+template", txt, re.IGNORECASE):
-            _replace_text_preserve_style(sh, subtitle if not sub_done else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5)
+            sp = _replace_text_preserve_style(sh, subtitle if not sub_done else "", fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=10.5 * scale, max_sz_pt=24.0 * scale)
+            if not sub_done:
+                sub_shapes.append((sh, sp))
             sub_done = True
             continue
         if not sub_done and (
@@ -1946,20 +2017,24 @@ def _fill_cloned_cover(
             or (sh.name == "文本框 3" and "副标题" in txt)
         ):
             sub_str = f"{subtitle}  ·  指导教师：{advisor}" if (advisor and subtitle and not advisor_done) else subtitle
-            _replace_text_preserve_style(sh, sub_str, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=11.0)
+            sp = _replace_text_preserve_style(sh, sub_str, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=11.0 * scale, max_sz_pt=24.0 * scale)
+            sub_shapes.append((sh, sp))
             sub_done = True
             continue
         if "汇报人" in txt or "答辩人" in txt:
             lbl = "答辩人" if "答辩人" in txt else "汇报人"
             is_pill = bh < 0.55 * sy
-            _replace_text_preserve_style(
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            used_pt = _replace_text_preserve_style(
                 sh,
                 f"{lbl}：{author}" if author else "",
-                fit_width_pt=box_w_pt * (0.76 if is_pill else 1.0),
+                fit_width_pt=box_w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=box_h_pt,
-                min_sz_pt=9.0 if is_pill else 10.5,
+                min_sz_pt=9.5 if is_pill else 10.5,
                 max_lines=1 if is_pill else 3,
             )
+            if bh < 0.65 * sy:
+                meta_row_shapes.append((sh, by, bh, used_pt, orig_sz))
             author_done = True
             continue
         # English multi-line presenter/date/department cover boxes (e.g. CUHK `Names\nOctober 30, 2024\nDepartment...`, PolyU `Name   Student ID`)
@@ -1983,26 +2058,32 @@ def _fill_cloned_cover(
         if any(k in txt for k in ("指导教师", "指导老师", "导师")):
             adv_lbl = "指导老师" if "指导老师" in txt else ("指导教师" if "指导教师" in txt else "导师")
             is_pill = bh < 0.55 * sy
-            _replace_text_preserve_style(
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            used_pt = _replace_text_preserve_style(
                 sh,
                 f"{adv_lbl}：{advisor}" if advisor else affiliation,
-                fit_width_pt=box_w_pt * (0.76 if is_pill else 1.0),
+                fit_width_pt=box_w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=box_h_pt,
-                min_sz_pt=9.0 if is_pill else 10.5,
+                min_sz_pt=9.5 if is_pill else 10.5,
                 max_lines=1 if is_pill else 3,
             )
+            if bh < 0.65 * sy:
+                meta_row_shapes.append((sh, by, bh, used_pt, orig_sz))
             advisor_done = True
             continue
         if (("年" in txt and "月" in txt) or "时间" in txt or "日期" in txt or re.search(r"202[0-9xX]", txt)) and len(txt) < 30 and not any(k in txt for k in ("主题", "标题", "论文", "设计", "研究")):
             is_pill = bh < 0.55 * sy
-            _replace_text_preserve_style(
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            used_pt = _replace_text_preserve_style(
                 sh,
                 f"时间：{date}" if "时间" in txt else (f"日期：{date}" if "日期" in txt else date),
-                fit_width_pt=box_w_pt * (0.76 if is_pill else 1.0),
+                fit_width_pt=box_w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=box_h_pt,
-                min_sz_pt=9.0 if is_pill else 10.5,
+                min_sz_pt=9.5 if is_pill else 10.5,
                 max_lines=1 if is_pill else 3,
             )
+            if bh < 0.65 * sy:
+                meta_row_shapes.append((sh, by, bh, used_pt, orig_sz))
             date_done = True
             continue
         if not title_done and (
@@ -2045,11 +2126,24 @@ def _fill_cloned_cover(
             if bw < 10.8 * sx and len(title) > 14:
                 bw = _safe_widen_cover_box(sh, bx, bw, 11.2 * sx, cur_sx)
                 box_w_pt = bw * 72.0
-            _replace_text_preserve_style(sh, title, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=16.0)
+            title_final_pt = _replace_text_preserve_style(
+                sh, title, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=16.0 * scale, max_sz_pt=42.0 * scale
+            )
             title_done = True
         elif not sub_done:
-            _replace_text_preserve_style(sh, subtitle, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=11.0)
+            sp = _replace_text_preserve_style(sh, subtitle, fit_width_pt=box_w_pt, fit_height_pt=box_h_pt, min_sz_pt=11.0 * scale, max_sz_pt=24.0 * scale)
+            sub_shapes.append((sh, sp))
             sub_done = True
+
+    # Enforce clear cover title > subtitle typographic hierarchy (never allow subtitle >= title, e.g. USTC/ZJU)
+    if title_final_pt is not None and title_final_pt > 14.0:
+        sub_cap = max(12.0 * scale, title_final_pt * 0.78)
+        for sub_sh, sub_pt in sub_shapes:
+            if sub_pt is not None and sub_pt > sub_cap + 0.3:
+                _set_shape_uniform_font_pt(sub_sh, sub_cap)
+
+    # Unify sibling pills/meta tags sitting on the same horizontal row (e.g. FDU 3 pills, ZJU presenter/advisor)
+    _unify_row_font_sizes(meta_row_shapes, y_tol=0.22 * sy)
 
     # Safety net: if cloned cover slide had ZERO text boxes (e.g. XJTU/HFUT background-image-only Slide 0),
     # synthesize crisp centered cover title + author/date so Slide 1 is NEVER empty!
@@ -2084,6 +2178,7 @@ def _fill_cloned_toc(
         slot_markers = ("章节一", "章节二", "章节三", "章节四", "章节五")
         part_markers = ("PART 1", "PART 2", "PART 3", "PART 4", "PART 5")
         filled = 0
+        ustc_toc_shapes: list[tuple[Any, float | None]] = []
         for sh in list(slide.shapes):
             joined = " ".join(s.text_frame.text.strip() for s in _iter_all_shapes([sh]) if s.has_text_frame)
             matched_slot = None
@@ -2100,14 +2195,21 @@ def _fill_cloned_toc(
                 t = sub.text_frame.text.strip()
                 for si, sm in enumerate(slot_markers):
                     if sm in t and si < len(items):
-                        _replace_text_preserve_style(
+                        pt = _replace_text_preserve_style(
                             sub,
                             items[si].get("title", ""),
                             fit_width_pt=sbw * 72.0,
                             fit_height_pt=sbh * 72.0,
                             min_sz_pt=12.0,
                         )
+                        ustc_toc_shapes.append((sub, pt))
                         filled += 1
+        pts = [pt for _, pt in ustc_toc_shapes if pt is not None and pt > 0]
+        if len(pts) >= 2:
+            uni_pt = min(pts)
+            for sub, pt in ustc_toc_shapes:
+                if pt is not None and pt > uni_pt + 0.2:
+                    _set_shape_uniform_font_pt(sub, uni_pt)
         return filled >= min(3, len(items))
 
     # Case B: Generic TOC slide (e.g. ZJU, FDU, WHU, CQU, or any BYOT university TOC!)
@@ -2237,6 +2339,7 @@ def _fill_cloned_toc(
                 return bw
         return bw
 
+    filled_title_shapes: list[tuple[Any, float | None]] = []
     for i, (sh, (bx, by, bw, bh), cur_sx, cur_sy) in enumerate(item_entries):
         if i < len(items):
             title_txt = items[i].get("title", "")
@@ -2254,7 +2357,7 @@ def _fill_cloned_toc(
                         except Exception:
                             pass
             max_h_in = min(eff_h if eff_h > 0.25 * sy else typical_row_gap * 0.72, typical_row_gap * 0.72)
-            _replace_text_preserve_style(
+            t_pt = _replace_text_preserve_style(
                 sh,
                 title_txt,
                 fit_width_pt=eff_w * 72.0,
@@ -2262,22 +2365,40 @@ def _fill_cloned_toc(
                 min_sz_pt=10.5,
                 max_lines=2 if max_h_in >= 0.72 * sy else 1,
             )
+            filled_title_shapes.append((sh, t_pt))
         else:
             _replace_text_preserve_style(sh, "")
 
+    # Unify all TOC title font sizes on the slide (prevents e.g. ZJU item 1 at 33pt vs item 2 at 23pt)
+    t_pts = [pt for _, pt in filled_title_shapes if pt is not None and pt > 0]
+    if len(t_pts) >= 2:
+        uni_t_pt = min(t_pts)
+        for sh, pt in filled_title_shapes:
+            if pt is not None and pt > uni_t_pt + 0.2:
+                _set_shape_uniform_font_pt(sh, uni_t_pt)
+
+    filled_desc_shapes: list[tuple[Any, float | None]] = []
     for i, (sh, (bx, by, bw, bh), cur_sx, _) in enumerate(desc_entries):
         if i < len(items) and items[i].get("desc"):
             eff_w = _collision_safe_widen(sh, bx, by, bw, bh, cur_sx, want_w=3.4 * sx)
-            _replace_text_preserve_style(
+            d_pt = _replace_text_preserve_style(
                 sh,
                 items[i].get("desc", ""),
                 fit_width_pt=eff_w * 72.0,
                 fit_height_pt=max(0.28 * sy, bh) * 72.0,
-                min_sz_pt=9.0,
+                min_sz_pt=9.5,
                 max_lines=1,
             )
+            filled_desc_shapes.append((sh, d_pt))
         else:
             _replace_text_preserve_style(sh, "")
+
+    d_pts = [pt for _, pt in filled_desc_shapes if pt is not None and pt > 0]
+    if len(d_pts) >= 2:
+        uni_d_pt = min(d_pts)
+        for sh, pt in filled_desc_shapes:
+            if pt is not None and pt > uni_d_pt + 0.2:
+                _set_shape_uniform_font_pt(sh, uni_d_pt)
     return True
 
 
@@ -2418,6 +2539,7 @@ def _fill_cloned_closing(
     title_done = False
     title_box_used: tuple[float, float, float, float] | None = None
     remaining: list[tuple[Any, tuple[float, float, float, float]]] = []
+    closing_row_shapes: list[tuple[Any, float, float, float | None, float]] = []
 
     for sh, (bx, by, bw, bh) in all_t:
         txt = sh.text_frame.text.strip()
@@ -2464,35 +2586,45 @@ def _fill_cloned_closing(
         elif "汇报人" in txt or "答辩人" in txt:
             lbl = "答辩人" if "答辩人" in txt else "汇报人"
             is_pill = bh < 0.55 * sy
-            _replace_text_preserve_style(
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            used_pt = _replace_text_preserve_style(
                 sh,
                 f"{lbl}：{author}" if author else "",
-                fit_width_pt=w_pt * (0.76 if is_pill else 1.0),
+                fit_width_pt=w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=h_pt,
-                min_sz_pt=9.0 if is_pill else 10.5,
+                min_sz_pt=9.5 if is_pill else 10.5,
                 max_lines=1 if is_pill else 3,
             )
+            if bh < 0.65 * sy:
+                closing_row_shapes.append((sh, by, bh, used_pt, orig_sz))
         elif any(k in txt for k in ("指导教师", "指导老师", "导师")):
             adv_lbl = "指导老师" if "指导老师" in txt else ("指导教师" if "指导教师" in txt else "导师")
             is_pill = bh < 0.55 * sy
-            _replace_text_preserve_style(
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            used_pt = _replace_text_preserve_style(
                 sh,
                 f"{adv_lbl}：{advisor}" if advisor else c_right,
-                fit_width_pt=w_pt * (0.76 if is_pill else 1.0),
+                fit_width_pt=w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=h_pt,
-                min_sz_pt=9.0 if is_pill else 10.5,
+                min_sz_pt=9.5 if is_pill else 10.5,
                 max_lines=1 if is_pill else 3,
             )
+            if bh < 0.65 * sy:
+                closing_row_shapes.append((sh, by, bh, used_pt, orig_sz))
         elif "时间" in txt or "日期" in txt or ("年" in txt and "月" in txt) or re.fullmatch(r"20[12]\d", txt):
             is_pill = bh < 0.55 * sy
-            _replace_text_preserve_style(
+            orig_sz = _get_shape_font_sz(sh) / 100.0
+            date_val = date or c_right
+            used_pt = _replace_text_preserve_style(
                 sh,
-                f"时间：{date}" if "时间" in txt else (f"日期：{date}" if "日期" in txt else (date[:4] if re.fullmatch(r"20[12]\d", txt) and date else c_right)),
-                fit_width_pt=w_pt * (0.76 if is_pill else 1.0),
+                f"时间：{date_val}" if "时间" in txt else (f"日期：{date_val}" if "日期" in txt else (date[:4] if re.fullmatch(r"20[12]\d", txt) and date else date_val)),
+                fit_width_pt=w_pt * (0.85 if is_pill else 1.0),
                 fit_height_pt=h_pt,
-                min_sz_pt=9.0 if is_pill else 10.5,
+                min_sz_pt=9.5 if is_pill else 10.5,
                 max_lines=1 if is_pill else 3,
             )
+            if bh < 0.65 * sy:
+                closing_row_shapes.append((sh, by, bh, used_pt, orig_sz))
         elif re.search(r"xxx|姓名|作者|学号|your\s+name", txt, re.IGNORECASE):
             info = "  ·  ".join(p for p in [author, c_right] if p)
             _replace_text_preserve_style(sh, info, fit_width_pt=w_pt, fit_height_pt=h_pt, min_sz_pt=10.5)
@@ -2509,6 +2641,8 @@ def _fill_cloned_closing(
             if len(extra_sh.text_frame.text.strip()) > 16:
                 _replace_text_preserve_style(extra_sh, "")
 
+    _unify_row_font_sizes(closing_row_shapes, y_tol=0.22 * sy)
+
 
 def _prepare_cloned_content_chrome(
     slide: Any,
@@ -2520,6 +2654,7 @@ def _prepare_cloned_content_chrome(
     theme: dict[str, Any],
     w_in: float,
     h_in: float,
+    header_title_tracker: list[tuple[Any, float]] | None = None,
 ) -> tuple[float, float, float, float]:
     """Strip sample content from ANY cloned university content prototype slide while keeping
     100% of its real chrome (slide, slide_layout, and slide_master headers, nav tabs, left sidebar,
@@ -2549,6 +2684,7 @@ def _prepare_cloned_content_chrome(
     top_decor_bottom = 0.0
     bottom_decor_top = h_in - 0.85 * sy
     title_shape = None
+    title_candidates: list[Any] = []
 
     def _record_chrome_bounds(sh: Any, l_in: float, t_in: float, sw_in: float, sh_in: float, txt: str) -> None:
         nonlocal left_sidebar_right, top_left_chrome_right, top_right_chrome_left
@@ -2658,13 +2794,23 @@ def _prepare_cloned_content_chrome(
             _record_chrome_bounds(sh, l_in, t_in, sw_in, sh_in, txt)
             continue
 
-        # Detect header title textbox (top <= 1.20 in scaled, not page number or 2-digit badge)
-        if sh.has_text_frame and t_in <= 1.15 * sy and sh_in <= 0.90 * sy and title_shape is None:
-            title_shape = sh
+        # Collect all top-band header title textbox candidates (pick the largest-font real title, not a tiny 10pt subtitle!)
+        if sh.has_text_frame and t_in <= 1.15 * sy and sh_in <= 0.90 * sy:
+            title_candidates.append(sh)
             continue
 
         # Everything else in mid-canvas (sample tables, SmartArt, sample textboxes/cards/groups) -> remove!
         _remove_shape(sh)
+
+    if title_shape is None and title_candidates:
+        title_candidates.sort(key=lambda s: (-_get_shape_font_sz(s), s.top or 0))
+        title_shape = title_candidates[0]
+        for extra_tc in title_candidates[1:]:
+            _remove_shape(extra_tc)
+    elif title_shape is not None:
+        for extra_tc in title_candidates:
+            if extra_tc is not title_shape:
+                _remove_shape(extra_tc)
 
     body_left = max(0.65 * sx, left_sidebar_right + 0.35 * sx)
     body_right_margin = max(0.65 * sx, (w_in - right_sidebar_left) + 0.30 * sx)
@@ -2672,18 +2818,45 @@ def _prepare_cloned_content_chrome(
 
     if title_shape is not None:
         tl = (title_shape.left or 0) / 914400.0
-        max_tw = max(3.5 * sx, top_right_chrome_left - tl - 0.25 * sx)
+        tt = (title_shape.top or 0) / 914400.0
+        # Only constrain title width against top-right chrome (e.g. top-right logo) when the title
+        # actually sits on the same horizontal band; titles below a header nav bar (e.g. USTC) use full width!
+        effective_right = top_right_chrome_left if tt < (top_chrome_bottom - 0.05 * sy) else (w_in - body_right_margin)
+        max_tw = max(3.5 * sx, effective_right - tl - 0.25 * sx)
         cur_tw = (title_shape.width or 0) / 914400.0
-        if cur_tw > max_tw or cur_tw < min(7.5 * sx, max_tw):
+        if cur_tw > max_tw or cur_tw < min(9.5 * sx, max_tw):
             title_shape.width = Inches(max_tw)
-        _replace_text_preserve_style(
+        orig_hdr_pt = _get_shape_font_sz(title_shape) / 100.0
+        hdr_pt = _replace_text_preserve_style(
             title_shape,
             title,
             fit_width_pt=((title_shape.width or 0) / 914400.0) * 72.0,
-            fit_height_pt=max(0.45 * sy, (title_shape.height or 0) / 914400.0) * 72.0,
-            min_sz_pt=max(12.0, 15.0 * scale),
+            fit_height_pt=None,
+            min_sz_pt=max(14.0, 17.5 * scale),
             max_lines=1,
+            max_sz_pt=26.0 * scale,
         )
+        # If the template's only top-band textbox was a tiny eyebrow/subtitle (e.g. ECNU/GDUT 10pt),
+        # promote it to a readable header size so the slide title is never smaller than body text!
+        min_hdr_floor = max(14.5, 18.0 * scale)
+        if (hdr_pt is None or hdr_pt < min_hdr_floor - 0.5) and orig_hdr_pt < min_hdr_floor:
+            promoted = _fit_font_size_for_box(
+                [title],
+                max(min_hdr_floor, 21.0 * scale),
+                ((title_shape.width or 0) / 914400.0) * 72.0,
+                None,
+                min_pt=max(13.5, 16.0 * scale),
+                max_lines=1,
+            )
+            _set_shape_uniform_font_pt(title_shape, promoted)
+            if ((title_shape.height or 0) / 914400.0) < 0.48 * sy:
+                try:
+                    title_shape.height = Inches(0.50 * sy)
+                except Exception:
+                    pass
+            hdr_pt = promoted
+        if header_title_tracker is not None and hdr_pt is not None and hdr_pt > 0:
+            header_title_tracker.append((title_shape, hdr_pt))
         title_bottom = ((title_shape.top or 0) + (title_shape.height or 0)) / 914400.0
         body_top = max(1.20 * sy, title_bottom + 0.22 * sy)
     else:
@@ -2696,23 +2869,27 @@ def _prepare_cloned_content_chrome(
 
         if gap_w >= 5.5 * sx:
             t_x, t_y, t_w, t_h = gap_left, 0.30 * sy, gap_w, 0.62 * sy
-            t_sz = _fit_font_size_for_box([title], max(13.0, 23.0 * scale), t_w * 72.0, t_h * 72.0, min_pt=max(11.0, 14.0 * scale), max_lines=1)
-            _add_textbox(
+            t_sz = _fit_font_size_for_box([title], max(15.0, 24.0 * scale), t_w * 72.0, None, min_pt=max(13.0, 17.5 * scale), max_lines=1)
+            tb_hdr = _add_textbox(
                 slide, t_x, t_y, t_w, t_h, title,
                 theme["typography"]["pptx_heading_font"], t_sz, theme["colors"]["primary"],
                 bold=True, valign=MSO_ANCHOR.MIDDLE,
             )
+            if header_title_tracker is not None:
+                header_title_tracker.append((tb_hdr, t_sz))
             body_top = max(1.22 * sy, top_chrome_bottom + 0.16 * sy)
         else:
             t_y = max(top_chrome_bottom, top_decor_bottom, 0.80 * sy) + 0.14 * sy
             t_h = 0.56 * sy
             t_w = w_in - body_left - body_right_margin
-            t_sz = _fit_font_size_for_box([title], max(13.0, 22.0 * scale), t_w * 72.0, t_h * 72.0, min_pt=max(11.0, 14.0 * scale), max_lines=1)
-            _add_textbox(
+            t_sz = _fit_font_size_for_box([title], max(15.0, 23.0 * scale), t_w * 72.0, None, min_pt=max(13.0, 17.5 * scale), max_lines=1)
+            tb_hdr = _add_textbox(
                 slide, body_left, t_y, t_w, t_h, title,
                 theme["typography"]["pptx_heading_font"], t_sz, theme["colors"]["primary"],
                 bold=True, valign=MSO_ANCHOR.MIDDLE,
             )
+            if header_title_tracker is not None:
+                header_title_tracker.append((tb_hdr, t_sz))
             body_top = t_y + t_h + 0.14 * sy
 
     if has_ustc_nav:
@@ -2737,6 +2914,7 @@ def _render_slide_cloned(
     theme: dict[str, Any],
     ir_dir: Path,
     cache_dir: Path,
+    header_title_tracker: list[tuple[Any, float]] | None = None,
 ) -> Any:
     role = slide_ir.get("layout", "content")
     title = slide_ir.get("title") or meta.get("title", "")
@@ -2905,7 +3083,10 @@ def _render_slide_cloned(
     # 6. Universal Content Chrome Slide (works on USTC, PKU, ZJU, FDU, AND any BYOT slide template!)
     slide = _clone_slide(prs, get_proto("content", min(1, len(orig_slides) - 1)))
     header_title = f"PART {max(1, sec_counter):02d}" if role == "section" else title
-    safe_box = _prepare_cloned_content_chrome(slide, header_title, idx, total, sec_counter, sections, theme, w_in, h_in)
+    safe_box = _prepare_cloned_content_chrome(
+        slide, header_title, idx, total, sec_counter, sections, theme, w_in, h_in,
+        header_title_tracker=(None if role == "section" else header_title_tracker),
+    )
     scale = max(0.45, min(1.08, min(w_in / 13.333, h_in / 7.5)))
     if role == "section":
         # Template had no separate section prototype (e.g. PKU 4-slide template) -> centered section display
@@ -3173,6 +3354,7 @@ def render_pptx(
         orig_count = len(orig_slides)
         proto_map = pptx_cfg.get("prototype_slides") or {}
         sec_counter = 0
+        header_title_tracker: list[tuple[Any, float]] = []
         for idx, slide_ir in enumerate(slides_ir):
             if slide_ir.get("layout") == "section":
                 sec_counter += 1
@@ -3189,8 +3371,18 @@ def render_pptx(
                 theme,
                 ir_dir,
                 cache_dir,
+                header_title_tracker=header_title_tracker,
             )
             _add_speaker_notes(slide, slide_ir)
+        # Harmonize deck-wide inner-slide header titles so consecutive slides keep a consistent heading size
+        if len(header_title_tracker) >= 2:
+            c_scale = max(0.45, min(2.25, min(prs.slide_width / 914400.0 / 13.333, prs.slide_height / 914400.0 / 7.5)))
+            non_tiny = [pt for _, pt in header_title_tracker if pt >= 16.5 * c_scale]
+            if non_tiny:
+                target_hdr_pt = min(25.0 * c_scale, min(non_tiny))
+                for h_sh, h_pt in header_title_tracker:
+                    if h_pt > target_hdr_pt + 0.3:
+                        _set_shape_uniform_font_pt(h_sh, target_hdr_pt)
         _clear_existing_slides(prs, count=orig_count)
 
     elif has_tpl:

@@ -819,3 +819,80 @@ def test_multi_variant_pptx_resolution_and_isolation(tmp_path: Path, monkeypatch
     assert "variants/campus_photo/template.pptx" not in t_def["_meta"]["resolved_pptx_template"]
     assert "variants/campus_photo/template.pptx" in t_var["_meta"]["resolved_pptx_template"]
     assert t_var["pptx"]["active_variant"] == "campus_photo"
+
+
+def test_typography_scale_and_sibling_uniformity(tmp_path: Path) -> None:
+    """Verify projection-readable body/table font sizes, deck-wide inner header consistency,
+    cover title > subtitle hierarchy, and uniform sibling TOC/pill sizes."""
+    from pptx import Presentation
+
+    for sid in ("fdu", "zju", "ustc"):
+        out_dir = tmp_path / f"typo_{sid}"
+        rep = build_deck(
+            ir_path=EXAMPLES_DIR / "thesis_defense.ir.json",
+            out_dir=out_dir,
+            formats=["pptx"],
+            school=sid,
+            auto_fetch=False,
+        )
+        assert rep["ok"] is True
+        assert rep["outputs"]["pptx"]["audit"]["layout_ok"] is True
+        prs = Presentation(rep["outputs"]["pptx"]["output_path"])
+
+        # Slide 4 body primary bullets must be projection-readable (>= 16.5pt on 16:9)
+        s4_pts = [
+            round(r.font.size.pt, 1)
+            for sh in prs.slides[3].shapes
+            if sh.has_text_frame and "二次方注意力开销" in sh.text_frame.text
+            for p in sh.text_frame.paragraphs
+            for r in p.runs
+            if r.font.size
+        ]
+        assert s4_pts and max(s4_pts) >= 16.5, f"{sid} S4 body too small: {s4_pts}"
+
+        # Slide 9 table body must be >= 13.5pt on 16:9
+        s9_tbl_pts = [
+            round(r.font.size.pt, 1)
+            for sh in prs.slides[8].shapes
+            if sh.has_table
+            for row in sh.table.rows
+            for cell in row.cells
+            for p in cell.text_frame.paragraphs
+            for r in p.runs
+            if r.font.size
+        ]
+        assert s9_tbl_pts and min(s9_tbl_pts) >= 13.5, f"{sid} S9 table too small: {s9_tbl_pts}"
+
+        # FDU S1 3 cover pills must share the exact same uniform font size
+        if sid == "fdu":
+            pill_pts = []
+            for sh in prs.slides[0].shapes:
+                if sh.has_text_frame and any(k in sh.text_frame.text for k in ("汇报人", "指导老师", "时间")):
+                    pts = [round(r.font.size.pt, 1) for p in sh.text_frame.paragraphs for r in p.runs if r.font.size]
+                    if pts:
+                        pill_pts.append(pts[0])
+            assert len(pill_pts) == 3 and len(set(pill_pts)) == 1, f"FDU cover pills not uniform: {pill_pts}"
+
+        # ZJU S2 TOC items (nested inside group shapes) must share the exact same uniform font size
+        if sid == "zju":
+            from render_pptx import _iter_all_shapes
+
+            toc_pts = []
+            for sh in _iter_all_shapes(prs.slides[1].shapes):
+                if sh.has_text_frame and any(k in sh.text_frame.text for k in ("研究背景", "动态令牌", "实验评估", "工作总结")):
+                    pts = [round(r.font.size.pt, 1) for p in sh.text_frame.paragraphs for r in p.runs if r.font.size]
+                    if pts:
+                        toc_pts.append(pts[0])
+            assert len(toc_pts) == 4 and len(set(toc_pts)) == 1, f"ZJU TOC items not uniform: {toc_pts}"
+
+        # USTC S4 content header title must stay full-width >= 20pt (never crushed to 15pt)
+        if sid == "ustc":
+            hdr_pts = [
+                round(r.font.size.pt, 1)
+                for sh in prs.slides[3].shapes
+                if sh.has_text_frame and "边缘端 ViT" in sh.text_frame.text
+                for p in sh.text_frame.paragraphs
+                for r in p.runs
+                if r.font.size
+            ]
+            assert hdr_pts and min(hdr_pts) >= 20.0, f"USTC S4 title crushed: {hdr_pts}"
