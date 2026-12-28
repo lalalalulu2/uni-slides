@@ -13,7 +13,7 @@
 
 适用于 **Claude Code · Antigravity · Codex · Cursor** 的开源 Agent Skill · 输出 **PPTX / 离线 HTML / LaTeX Beamer**
 
-[**✨ 效果**](#showcase) · [**🚀 上手**](#quickstart) · [**🏫 查我的学校（152 所）**](./docs/UNIVERSITIES.md) · [**❓ FAQ**](#faq) · [**🤝 提交本校模板**](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml)
+[**✨ 效果**](#showcase) · [**🚀 上手**](#quickstart) · [**🏫 查我的学校（152 所）**](./docs/UNIVERSITIES.md) · [**🤝 提交本校模板**](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml)
 
 </div>
 
@@ -177,58 +177,6 @@ cd uni-slides
 | **经典红灰商务** | `--org 经典红灰` / `--variant red_gray_biz` | 正式年度汇报、国企/机关评审 | 炭灰 + 正红侧栏 | [Modern Business 16:9](https://www.presentationgo.com/presentation/modern-business-template-powerpoint-google-slides/) |
 
 > 有公司或部门专属模板时，发给 Agent 一次并加 `--save-org`（配合 `--variant` 可以一个单位存多套，如 `周报版` / `年终总结`），之后只报单位名即可复用。
-
----
-
-<a id="faq"></a>
-## ❓ 常见问题
-
-<details>
-<summary><b>下载模板很慢或失败怎么办？</b></summary>
-
-下载进度会打印出来；传输停滞约 30 秒会自动中止并换备用方式。如果访问 GitHub 慢，可以设置前缀式镜像后重试（镜像失败时仍会回退原地址）：
-
-```bash
-export UNI_SLIDES_GH_PROXY="https://<你的 GitHub 镜像>/"
-```
-
-也可以手动下载模板文件，再让 Agent 用 `--template <文件> --save-org` 导入。
-
-</details>
-
-<details>
-<summary><b>报告里写 <code>derived</code> / <code>colors_only</code> 是什么意思？</b></summary>
-
-表示该格式没有可直接复用的真实模板：版式由 uni-slides 生成，只沿用了真实模板里的配色、校徽或背景图。PPTX 一般是 `native`（原模板直接复用）；想要原汁原味的 HTML 或 Beamer，可以把本校模板发给 Agent。
-
-</details>
-
-<details>
-<summary><b>怎么确认每一页的实际效果？</b></summary>
-
-Agent 交付前会自动逐页截图检查。你也可以自己运行（需要 LibreOffice）：
-
-```bash
-uv run <SKILL_DIR>/scripts/preview_deck.py ./output/deck.pptx --out ./output/preview
-```
-
-会生成每页 PNG 和一张总览图 `contact_sheet.png`。
-
-</details>
-
-<details>
-<summary><b>我们学校的模板只在校园内网能下载？</b></summary>
-
-直接报校名。Agent 不会编造模板，而是请你把本校 `.pptx` 发它一次；发完永久缓存到 `~/.cache/uni-slides/`（可用 `UNI_SLIDES_CACHE_DIR` 修改），以后只报校名就能出 PPTX 和 HTML。
-
-</details>
-
-<details>
-<summary><b>怎么更新到最新版？</b></summary>
-
-重新执行 `npx skills add lalalalulu2/uni-slides`；如果是克隆安装（软链接方式），在仓库目录 `git pull` 即可。已下载的模板缓存会保留。
-
-</details>
 
 ---
 
