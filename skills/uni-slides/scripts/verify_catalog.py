@@ -32,7 +32,7 @@ GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
 
 
 
-ALLOWED_TIERS = {"985", "211", "ucas", "hk_mo", "double_first_class", "featured", "workplace_preset"}
+ALLOWED_TIERS = {"985", "211", "ucas", "hk_mo", "double_first_class", "featured", "overseas", "research_institute", "workplace_preset"}
 
 def _check_raw_url(repo: str, branch: str, raw_file: str) -> tuple[bool, str]:
     """Verify exact branch & file existence on official github.com via blobless git tree check."""
@@ -154,6 +154,8 @@ def verify_catalog(
         "tier_double_first_class": 0,
         "tier_featured": 0,
         "tier_ucas": 0,
+        "tier_overseas": 0,
+        "tier_research_institute": 0,
         "tier_workplace_preset": 0,
         "universities": 0,
         "pptx_universities": 0,
@@ -186,6 +188,10 @@ def verify_catalog(
             counts["tier_featured"] += 1
         elif tier == "ucas":
             counts["tier_ucas"] += 1
+        elif tier == "overseas":
+            counts["tier_overseas"] += 1
+        elif tier == "research_institute":
+            counts["tier_research_institute"] += 1
         elif tier == "workplace_preset":
             counts["tier_workplace_preset"] += 1
             src_wp = u.get("sources") or {}

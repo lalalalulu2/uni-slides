@@ -31,6 +31,7 @@ if _SCRIPT_DIR not in sys.path:
 
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
+from pptx.oxml.ns import qn
 
 from common import derive_palette_from_primary, hex_to_rgb, normalize_hex, safe_slug
 
@@ -253,6 +254,16 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
     def has_header_title(lay: dict[str, Any]) -> int:
         return count_exact(lay, "TITLE", "VERTICAL_TITLE")
 
+    slide_h_in = slide_h / 914400.0
+
+    def has_top_header_title(lay: dict[str, Any]) -> bool:
+        """True when a TITLE placeholder sits near the top of the slide (rejecting bottom/mid dividers)."""
+        for p in lay["placeholders"]:
+            if p["type"] in ("TITLE", "VERTICAL_TITLE"):
+                if p["top_in"] <= slide_h_in * 0.38:
+                    return True
+        return False
+
     def has_center_title(lay: dict[str, Any]) -> int:
         return count_exact(lay, "CENTER_TITLE")
 
@@ -284,10 +295,14 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
 
     layout_map: dict[str, int] = {}
 
-    # 1. Cover: prefer Slide 0's actual layout if it's a title/cover layout, else first match
+    # 1. Cover: prefer explicit title/cover layout names or CENTER_TITLE before falling back to index 0
     for lay in layouts_info:
         nm_low = lay["name"].strip().lower()
-        if name_match(lay, ("封面", "title slide", "标题幻灯片", "首页", "cover")) or nm_low == "title" or has_center_title(lay) > 0:
+        if (
+            name_match(lay, ("封面", "title slide", "标题幻灯片", "標題投影片", "full title", "simple title", "title opener", "首页", "cover"))
+            or nm_low == "title"
+            or has_center_title(lay) > 0
+        ):
             layout_map["cover"] = lay["index"]
             break
     layout_map.setdefault("cover", 0)
@@ -304,7 +319,7 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
     for lay in layouts_info:
         if lay["index"] in (layout_map["cover"], layout_map.get("toc")):
             continue
-        if name_match(lay, ("节标题", "章节", "section", "过渡", "divider")):
+        if name_match(lay, ("节标题", "章节", "section", "过渡", "分隔", "divider")):
             layout_map["section"] = lay["index"]
             break
 
@@ -320,68 +335,75 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
     for lay in light_first:
         if lay["index"] == layout_map.get("comparison"):
             continue
-        if (name_match(lay, ("两栏", "双栏", "two content")) and content_body_count(lay) >= 2) or (
-            has_header_title(lay) >= 1 and content_body_count(lay) == 2
+        if (name_match(lay, ("两栏", "双栏", "兩項物件", "two content", "two column")) and content_body_count(lay) >= 2) or (
+            has_header_title(lay) >= 1 and has_top_header_title(lay) and content_body_count(lay) == 2
         ):
             layout_map["two_column"] = lay["index"]
             break
 
-    # 5. Content: prioritize real header-title + body/object layouts (never CENTER_TITLE cover clones
-    #    like HKUST-GZ M0.L1, and NEVER cover/closing/standalone-Title layouts like BIT `封面样式2-首页3`
-    #    or LibreOffice duplicate `Title` layouts!)
+    # 5. Content: prioritize real top-header-title + body/object layouts (never CENTER_TITLE cover clones,
+    #    section dividers, bottom-title slides, instruction layouts, or cover/closing layouts!)
     reserved = {layout_map.get("cover"), layout_map.get("toc"), layout_map.get("section"), layout_map.get("two_column"), layout_map.get("comparison")}
-    cover_or_closing_kw = ("封面", "首页", "封底", "尾页", "cover", "closing", "ending", "title slide", "标题幻灯片")
-    content_kw = ("标题和内容", "title and content", "title and body", "content", "正文", "内容", "内页")
+    cover_or_closing_kw = ("封面", "首页", "封底", "尾页", "cover", "closing", "ending", "title slide", "标题幻灯片", "標題投影片", "0_title_")
+    non_content_kw = (*cover_or_closing_kw, "section", "divider", "分隔", "过渡", "节标题", "章节", "bottom", "instructions", "conversions")
+    content_kw = (
+        "标题和内容", "標題及物件", "title and content", "title and objects", "title and body",
+        "1_standard", "header w/bullets", "header w/copy", "bulleted list", "content", "正文", "内容", "内页",
+    )
 
     def is_cover_or_closing_name(lay: dict[str, Any]) -> bool:
         nm_low = lay["name"].strip().lower()
         return nm_low == "title" or name_match(lay, cover_or_closing_kw)
 
+    def is_non_content_name(lay: dict[str, Any]) -> bool:
+        nm_low = lay["name"].strip().lower()
+        return nm_low == "title" or name_match(lay, non_content_kw)
+
     def is_two_col_name(lay: dict[str, Any]) -> bool:
-        return name_match(lay, ("two content", "两栏", "双栏", "comparison", "比较"))
+        return name_match(lay, ("two content", "two column", "两栏", "双栏", "兩項物件", "comparison", "比较"))
 
     for lay in light_first:
-        if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
+        if lay["index"] in reserved or is_non_content_name(lay) or is_two_col_name(lay):
             continue
-        if name_match(lay, content_kw) and has_header_title(lay) >= 1 and content_body_count(lay) >= 1:
+        if name_match(lay, content_kw) and has_top_header_title(lay) and content_body_count(lay) >= 1:
             layout_map["content"] = lay["index"]
             break
     if "content" not in layout_map:
         for lay in light_first:
-            if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
+            if lay["index"] in reserved or is_non_content_name(lay) or is_two_col_name(lay):
                 continue
-            if has_header_title(lay) >= 1 and content_body_count(lay) == 1 and has_center_title(lay) == 0:
+            if has_top_header_title(lay) and content_body_count(lay) == 1 and has_center_title(lay) == 0:
                 layout_map["content"] = lay["index"]
                 break
     if "content" not in layout_map:
-        # Custom templates (e.g. SJTU `标题和内容`, BIT `内页样式1-常规`, NEU `内页`) with no CENTER_TITLE
+        # Custom templates (e.g. SJTU `标题和内容`, BIT `内页样式1-常规`, NEU `内页`, Yale `Bulleted List`)
         for lay in light_first:
-            if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
+            if lay["index"] in reserved or is_non_content_name(lay) or is_two_col_name(lay):
                 continue
             if name_match(lay, content_kw) and has_center_title(lay) == 0 and has_subtitle(lay) == 0:
                 layout_map["content"] = lay["index"]
                 break
     if "content" not in layout_map:
         for lay in light_first:
-            if lay["index"] in reserved or is_cover_or_closing_name(lay) or is_two_col_name(lay):
+            if lay["index"] in reserved or is_non_content_name(lay) or is_two_col_name(lay):
                 continue
             if name_match(lay, content_kw):
                 layout_map["content"] = lay["index"]
                 break
 
-    # 6. Title-only: strictly require a header title and 0 body/object/subtitle placeholders
+    # 6. Title-only: strictly require a TOP header title and 0 body/object/subtitle placeholders
     for lay in light_first:
-        if is_cover_or_closing_name(lay):
+        if is_non_content_name(lay):
             continue
-        if has_header_title(lay) >= 1 and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
-            if name_match(lay, ("仅标题", "title only", "空白页", "内页")):
+        if has_top_header_title(lay) and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
+            if name_match(lay, ("仅标题", "title only", "title at the top", "空白页", "内页")):
                 layout_map["title_only"] = lay["index"]
                 break
     if "title_only" not in layout_map:
         for lay in light_first:
-            if lay["index"] in (layout_map.get("cover"), layout_map.get("section")) or is_cover_or_closing_name(lay):
+            if lay["index"] in (layout_map.get("cover"), layout_map.get("section")) or is_non_content_name(lay):
                 continue
-            if has_header_title(lay) >= 1 and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
+            if has_top_header_title(lay) and content_body_count(lay) == 0 and has_subtitle(lay) == 0:
                 layout_map["title_only"] = lay["index"]
                 break
 
@@ -464,10 +486,31 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
     if n_slides < 2:
         return "master_layouts", {}
 
-    # Check whether ANY slide layout across ALL masters actually has usable TITLE + BODY/OBJECT placeholders
+    def _has_bg_blip(elem: Any) -> bool:
+        try:
+            bg = elem.cSld.find(qn("p:bg"))
+            return bg is not None and bg.find(f".//{qn('a:blip')}") is not None
+        except Exception:
+            return False
+
+    # Check whether ANY slide layout across ALL masters has usable TITLE + BODY/OBJECT placeholders,
+    # and whether masters/layouts carry actual branding artwork (images, background blips, or banners).
     has_any_usable_content_layout = False
+    master_has_branding_visual = False
+    slide_w = int(prs.slide_width)
+    slide_h = int(prs.slide_height)
     for master in prs.slide_masters:
+        if _has_bg_blip(master._element):
+            master_has_branding_visual = True
+        for sh in master.shapes:
+            if not getattr(sh, "is_placeholder", False) and _safe_shape_type(sh) in (MSO_SHAPE_TYPE.PICTURE, MSO_SHAPE_TYPE.GROUP):
+                master_has_branding_visual = True
         for layout in master.slide_layouts:
+            if _has_bg_blip(layout._element):
+                master_has_branding_visual = True
+            for sh in layout.shapes:
+                if not getattr(sh, "is_placeholder", False) and _safe_shape_type(sh) in (MSO_SHAPE_TYPE.PICTURE, MSO_SHAPE_TYPE.GROUP):
+                    master_has_branding_visual = True
             has_t = False
             has_b = False
             for ph in layout.placeholders:
@@ -481,14 +524,10 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
                     has_b = True
             if has_t and has_b:
                 has_any_usable_content_layout = True
-                break
-        if has_any_usable_content_layout:
-            break
 
     slide_chrome_hits = 0
+    slide_bg_image_hits = 0
     ph_text_slides = 0
-    slide_w = int(prs.slide_width)
-    slide_h = int(prs.slide_height)
     prototypes: dict[str, int] = {}
     toc_candidates: list[tuple[int, int]] = []  # (score, idx)
     notice_markers = ("使用说明", "更新日志", "注意事项", "请使用office", "changelog", "ppt封面版式", "封面版式", "提示")
@@ -500,6 +539,8 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
             if not sh.is_placeholder
             and _safe_shape_type(sh) in (MSO_SHAPE_TYPE.PICTURE, MSO_SHAPE_TYPE.GROUP, MSO_SHAPE_TYPE.AUTO_SHAPE)
         )
+        if _has_bg_blip(slide._element) and not _has_bg_blip(slide.slide_layout._element) and not _has_bg_blip(slide.slide_layout.slide_master._element):
+            slide_bg_image_hits += 1
         # Only count real content/title placeholders (ignore DATE/FOOTER/SLIDE_NUMBER)
         has_ph_text = False
         for sh in slide.shapes:
@@ -589,11 +630,21 @@ def _detect_template_kind_and_prototypes(prs: Presentation) -> tuple[str, dict[s
             break
 
     # Decide mode:
-    # 1. Standard prototype-slide-driven decks (slide-level visual chrome, minimal placeholder text), OR
-    # 2. Templates whose SlideLayouts have ZERO usable TITLE+BODY/OBJECT placeholders (e.g. XJTU, HFUT, NENU!)
-    is_clone_mode = (
-        (slide_chrome_hits >= max(2, int(n_slides * 0.6)) and ph_text_slides <= int(n_slides * 0.35))
-        or (not has_any_usable_content_layout and ph_text_slides <= int(n_slides * 0.35))
+    # 1. Per-slide background-image templates whose SlideMaster/Layouts are plain white (e.g. LZU official templates), OR
+    # 2. Standard prototype-slide-driven decks (slide-level visual chrome, minimal placeholder text), OR
+    # 3. Templates whose SlideLayouts have ZERO usable TITLE+BODY/OBJECT placeholders (e.g. XJTU, HFUT, NENU!)
+    # Guard: a 2-slide deck whose SlideMaster/Layouts ALREADY carry branding artwork + usable layouts
+    # (e.g. Imperial College London) is master_layouts even if someone pasted graphics on the 2 sample slides.
+    per_slide_bg_mode = slide_bg_image_hits >= max(2, int(n_slides * 0.6)) and not master_has_branding_visual
+    is_tiny_master_deck = (
+        n_slides <= 2 and master_has_branding_visual and has_any_usable_content_layout and slide_bg_image_hits == 0
+    )
+    is_clone_mode = per_slide_bg_mode or (
+        not is_tiny_master_deck
+        and (
+            (slide_chrome_hits >= max(2, int(n_slides * 0.6)) and ph_text_slides <= int(n_slides * 0.35))
+            or (not has_any_usable_content_layout and ph_text_slides <= int(n_slides * 0.35))
+        )
     )
     if is_clone_mode:
         prototypes.setdefault("cover", 0)

@@ -209,15 +209,17 @@ def test_byot_beamer_sty_adaptation(tmp_path: Path) -> None:
 def test_verify_catalog_offline_and_slim_skill_dir() -> None:
     res = verify_catalog(check_remote=False)
     assert res["ok"] is True, f"Catalog validation failed: {res['errors']}"
-    assert res["coverage"]["total"] >= 152
+    assert res["coverage"]["total"] >= 213
     assert res["coverage"]["tier_985"] == 39
     assert res["coverage"]["tier_211"] == 76
     assert res["coverage"]["tier_hk_mo"] == 8
     assert res["coverage"]["tier_double_first_class"] >= 16
-    assert res["coverage"]["tier_featured"] >= 12
-    assert res["coverage"]["pptx"] >= 114
-    assert res["coverage"]["marp"] >= 15
-    assert res["coverage"]["beamer"] >= 86
+    assert res["coverage"]["tier_featured"] >= 30
+    assert res["coverage"]["tier_overseas"] >= 39
+    assert res["coverage"]["tier_research_institute"] >= 4
+    assert res["coverage"]["pptx"] >= 146
+    assert res["coverage"]["marp"] >= 18
+    assert res["coverage"]["beamer"] >= 141
 
     # Ensure Skill directory itself remains lightweight with zero bundled upstream binaries
     upstream_dirs = list(TEMPLATES_DIR.glob("*/upstream"))
@@ -230,49 +232,49 @@ def test_intranet_school_prompts_user_and_save_school_persists(monkeypatch, tmp_
     custom_cache = tmp_path / "user_cache"
     monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(custom_cache))
 
-    # 1. LZU (兰州大学) has pptx_availability='intranet_only' -> immediate user prompt
-    disc = ensure_school_templates("兰州大学", ["pptx"], auto_fetch=True, search_github=True)
-    assert disc["school_id"] == "lzu"
+    # 1. NUDT (国防科技大学) has pptx_availability='intranet_only' -> immediate user prompt
+    disc = ensure_school_templates("国防科技大学", ["pptx"], auto_fetch=True, search_github=True)
+    assert disc["school_id"] == "nudt"
     assert disc["requires_user_template"] is True
     assert disc["formats"]["pptx"]["ready"] is False
     assert disc["formats"]["pptx"]["source"] == "intranet_only"
     assert "请直接发送" in disc["formats"]["pptx"]["user_prompt"]
 
     # 2. User sends their school's official .pptx once with save_school=True
-    mock_lzu = _make_mock_university_pptx(tmp_path / "lzu_official.pptx", tmp_path / "lzu_logo.png")
+    mock_nudt = _make_mock_university_pptx(tmp_path / "nudt_official.pptx", tmp_path / "nudt_logo.png")
     report = build_deck(
         ir_path=EXAMPLES_DIR / "course_report.ir.json",
-        out_dir=tmp_path / "lzu_out",
+        out_dir=tmp_path / "nudt_out",
         formats=["pptx"],
-        school="兰州大学",
-        pptx_template=mock_lzu,
+        school="国防科技大学",
+        pptx_template=mock_nudt,
         auto_fetch=False,
         save_school=True,
     )
     assert report["ok"] is True
     assert report["saved_school_cache"]["saved"] is True
-    assert report["saved_school_cache"]["school_id"] == "lzu"
-    assert (custom_cache / "universities" / "lzu" / "upstream" / "pptx" / "template.pptx").exists()
+    assert report["saved_school_cache"]["school_id"] == "nudt"
+    assert (custom_cache / "universities" / "nudt" / "upstream" / "pptx" / "template.pptx").exists()
 
-    # 3. Next time user only says "兰大" -> instant local cache hit, no upload needed!
-    disc2 = ensure_school_templates("兰大", ["pptx", "html"], auto_fetch=False)
-    assert disc2["school_id"] == "lzu"
+    # 3. Next time user only says "国防科大" -> instant local cache hit, no upload needed!
+    disc2 = ensure_school_templates("国防科大", ["pptx", "html"], auto_fetch=False)
+    assert disc2["school_id"] == "nudt"
     assert disc2["formats"]["pptx"]["ready"] is True
     assert disc2["formats"]["pptx"]["source"] == "local_cache"
     # Saving a real .pptx also automatically derives a real-asset Marp HTML theme!
     assert disc2["formats"]["html"]["ready"] is True
-    assert (custom_cache / "universities" / "lzu" / "upstream" / "marp_from_pptx" / "theme.css").exists()
+    assert (custom_cache / "universities" / "nudt" / "upstream" / "marp_from_pptx" / "theme.css").exists()
 
     # 4. Build HTML directly from that derived real-PPTX Marp theme -> self-contained offline HTML with real logo
     html_report = build_deck(
         ir_path=EXAMPLES_DIR / "course_report.ir.json",
-        out_dir=tmp_path / "lzu_html_out",
+        out_dir=tmp_path / "nudt_html_out",
         formats=["html"],
-        school="兰大",
+        school="国防科大",
         auto_fetch=False,
     )
     assert html_report["ok"] is True
-    assert html_report["outputs"]["html"]["marp_theme"] == "uni_lzu"
+    assert html_report["outputs"]["html"]["marp_theme"] == "uni_nudt"
     html_text = Path(html_report["outputs"]["html"]["output_path"]).read_text(encoding="utf-8")
     assert "data:image/" in html_text
     assert "@import url('http" not in html_text and '@import url("http' not in html_text
@@ -1299,7 +1301,78 @@ def test_network_failure_state_isolated_and_hint_scoped(monkeypatch: Any, tmp_pa
 
     # 2. Previous process failures must not leak into subsequent ensure_school_templates() calls
     netutil.record_failure("https://github.com/stale/repo.git")
-    res = ensure_school_templates("兰州大学", ["pptx"], auto_fetch=False, search_github=False)
+    res = ensure_school_templates("国防科技大学", ["pptx"], auto_fetch=False, search_github=False)
     assert res["network_errors"] == []
     assert "network_hint" not in res
+
+
+def test_overseas_and_research_institute_expansion_and_beamercolortheme(tmp_path: Path) -> None:
+    """Verify expanded overseas universities, CAS research institutes, newly patched 985/211
+    entries, zero alias collisions, and beamercolortheme*.sty rendering."""
+    import discover_template as dt
+
+    for query, expected_id in [
+        ("MIT", "mit"),
+        ("麻省理工", "mit"),
+        ("Stanford", "stanford"),
+        ("CMU", "cmu"),
+        ("Oxford", "oxford"),
+        ("剑桥大学", "cambridge"),
+        ("ETH Zurich", "eth"),
+        ("慕尼黑工大", "tum"),
+        ("NUS", "nus"),
+        ("NTU", "ntu-sg"),
+        ("台大", "ntu-tw"),
+        ("南大", "nju"),
+        ("东京大学", "utokyo"),
+        ("KAIST", "kaist"),
+        ("中科院计算所", "cas-ict"),
+        ("自动化所", "cas-ia"),
+        ("软件所", "cas-iscas"),
+        ("鹏城实验室", "pcl"),
+        ("昆山杜克", "dku"),
+        ("江西财经大学", "jxufe"),
+        ("西南政法大学", "swupl"),
+        ("兰州大学", "lzu"),
+        ("南京理工大学", "njust"),
+    ]:
+        hit = find_catalog_entry(query)
+        assert hit is not None and hit["id"] == expected_id, f"'{query}' resolved to {hit and hit['id']}, expected {expected_id}"
+
+    # Verify newly patched LZU (985) + Stanford + HKUST(GZ) multi-variant specs
+    lzu = find_catalog_entry("兰州大学")
+    assert lzu is not None and lzu["pptx_availability"] == "public"
+    assert len(dt._list_catalog_pptx_variants(lzu)) >= 3
+    vid_red, spec_red = dt._resolve_pptx_variant(lzu, "经典红")
+    assert vid_red == "red_classic" and spec_red is not None
+
+    stan = find_catalog_entry("Stanford")
+    assert stan is not None
+    vid_med, _ = dt._resolve_pptx_variant(stan, "medicine")
+    assert vid_med == "stanford_med"
+
+    gz = find_catalog_entry("港科广")
+    assert gz is not None
+    vid_navy, _ = dt._resolve_pptx_variant(gz, "深蓝")
+    assert vid_navy == "navy_campus"
+
+    # Verify beamercolortheme*.sty emits \usetheme{Madrid} + \usecolortheme{...}
+    color_sty = tmp_path / "beamercolorthememit.sty"
+    color_sty.write_text(
+        "\\ProvidesPackage{beamercolorthememit}\n"
+        "\\definecolor{mitred}{HTML}{A31F34}\n",
+        encoding="utf-8",
+    )
+    rep = build_deck(
+        ir_path=EXAMPLES_DIR / "course_report.ir.json",
+        out_dir=tmp_path / "mit_color_beamer",
+        formats=["latex"],
+        beamer_template=color_sty,
+        school_name="MIT",
+        auto_fetch=False,
+    )
+    assert rep["ok"] is True
+    main_tex = Path(rep["outputs"]["latex"]["main_tex"]).read_text(encoding="utf-8")
+    assert "\\usetheme{Madrid}" in main_tex
+    assert "\\usecolortheme{mit}" in main_tex
 

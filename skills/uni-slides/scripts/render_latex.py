@@ -705,6 +705,8 @@ def render_latex(
             sty_stem = sty_path.stem
             if sty_stem.lower().startswith("beamertheme"):
                 custom_sty_cmd = f"\\usetheme{{{sty_stem[len('beamertheme'):]}}}"
+            elif sty_stem.lower().startswith("beamercolortheme"):
+                custom_sty_cmd = f"\\usetheme{{Madrid}}\n\\usecolortheme{{{sty_stem[len('beamercolortheme'):]}}}"
             else:
                 custom_sty_cmd = f"\\usepackage{{{sty_stem}}}"
         else:
@@ -722,6 +724,8 @@ def render_latex(
         sty_stem = src_sty.stem
         if sty_stem.lower().startswith("beamertheme"):
             custom_sty_cmd = f"\\usetheme{{{sty_stem[len('beamertheme'):]}}}"
+        elif sty_stem.lower().startswith("beamercolortheme"):
+            custom_sty_cmd = f"\\usetheme{{Madrid}}\n\\usecolortheme{{{sty_stem[len('beamercolortheme'):]}}}"
         else:
             custom_sty_cmd = f"\\usepackage{{{sty_stem}}}"
     else:

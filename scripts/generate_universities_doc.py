@@ -28,7 +28,12 @@ OUT_PATH = REPO_ROOT / "docs" / "UNIVERSITIES.md"
 README_PATH = REPO_ROOT / "README.md"
 SKILL_MD_PATH = SKILL_DIR / "SKILL.md"
 
-UNIVERSITY_TIERS = ("985", "211", "ucas", "hk_mo", "double_first_class", "featured")
+UNIVERSITY_TIERS = ("985", "211", "ucas", "research_institute", "hk_mo", "overseas", "double_first_class", "featured")
+OFFICIAL_DOMAINS = (
+    ".edu.cn", ".edu.hk", ".edu.mo", ".edu", ".ac.uk", ".edu.sg", ".edu.au",
+    ".ethz.ch", ".epfl.ch", ".tum.de", ".utoronto.ca", ".ubc.ca", ".uwaterloo.ca",
+    ".ac.cn", ".ac.jp", ".ac.kr", ".edu.tw",
+)
 SKIP_SIZE_PARTS = {"__pycache__", ".pytest_cache", "upstream", ".DS_Store"}
 
 
@@ -65,6 +70,7 @@ def compute_stats(data: dict) -> dict:
         "pptx_985": sum(_has(u, "pptx") for u in by_tier["985"]),
         "pptx_211": sum(_has(u, "pptx") for u in by_tier["211"]),
         "pptx_hkmo": sum(_has(u, "pptx") for u in by_tier["hk_mo"]),
+        "pptx_overseas": sum(_has(u, "pptx") for u in by_tier["overseas"]),
         "marp_native": sum(_has(u, "marp") for u in unis),
         "html": sum(_has(u, "marp", "pptx") for u in unis),
         "beamer": sum(_has(u, "beamer", "beamer_collection_code") for u in unis),
@@ -72,6 +78,8 @@ def compute_stats(data: dict) -> dict:
         "beamer_colors_only": sum(_has(u, "beamer_collection_code") and not _has(u, "beamer") for u in unis),
         "beamer_985": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["985"]),
         "beamer_hkmo": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["hk_mo"]),
+        "beamer_overseas": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["overseas"]),
+        "beamer_research": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["research_institute"]),
         "size_kb": skill_size_kb(),
     }
 
@@ -90,7 +98,7 @@ def _fmt_pptx(u: dict) -> str:
         if "releases/download/template-assets/" in url and spec.get("label"):
             base = f"✅ [{spec['label']}]({url})"
         else:
-            tag = "官网直链" if any(d in host for d in (".edu.cn", ".edu.hk", ".edu.mo")) else "公开直链"
+            tag = "官网直链" if any(host == d.lstrip(".") or host.endswith(d) for d in OFFICIAL_DOMAINS) else "公开直链"
             base = f"✅ [{tag} (`{host}`)]({url})"
     variants = sources.get("pptx_variants") or []
     if variants:
@@ -124,8 +132,10 @@ def render_universities_md(st: dict) -> str:
     n = st["total"]
     t985 = st["by_tier"]["985"]
     hk = st["by_tier"]["hk_mo"]
+    ov = st["by_tier"]["overseas"]
+    ri = st["by_tier"]["research_institute"]
     lines = [
-        f"# 高校真实模板支持矩阵（共 {n} 所：985 / 211 / 双一流 / 特色名校 / 港澳名校）",
+        f"# 高校与科研院所真实模板支持矩阵（共 {n} 所：985 / 211 / 中科院院所 / 港澳 / 海外顶尖名校 / 双一流与特色强校）",
         "",
         "> 本表由 [`scripts/generate_universities_doc.py`](../scripts/generate_universities_doc.py) 根据 [`catalog.json`](../skills/uni-slides/templates/catalog.json) 自动生成，请勿手改；CI 会用 `--check` 校验同步。",
         "",
@@ -133,13 +143,13 @@ def render_universities_md(st: dict) -> str:
         "",
         "| 格式 | 覆盖校数 | 说明 |",
         "| --- | --- | --- |",
-        f"| **PPTX / POTX** | **{st['pptx']} / {n}（{_pct(st['pptx'], n)}）** | 985 达 **{st['pptx_985']}/{len(t985)}（{_pct(st['pptx_985'], len(t985))}）**，港澳名校 {st['pptx_hkmo']}/{len(hk)} |",
+        f"| **PPTX / POTX** | **{st['pptx']} / {n}（{_pct(st['pptx'], n)}）** | 985 达 **{st['pptx_985']}/{len(t985)}（{_pct(st['pptx_985'], len(t985))}）**，港澳名校 {st['pptx_hkmo']}/{len(hk)}，海外名校 {st['pptx_overseas']}/{len(ov)} |",
         f"| **HTML (Marp)** | **{st['html']} / {n}（{_pct(st['html'], n)}）** | 其中 **{st['marp_native']}** 所为原生 Marp 主题，其余由真实 PPTX 的校徽/底图/校色派生 |",
-        f"| **LaTeX (Beamer)** | **{st['beamer']} / {n}（{_pct(st['beamer'], n)}）** | 完整 Beamer 主题 {st['beamer_full']} 所 + 仅配色/校徽包 {st['beamer_colors_only']} 所；985 为 {st['beamer_985']}/{len(t985)}，港澳 {st['beamer_hkmo']}/{len(hk)} |",
+        f"| **LaTeX (Beamer)** | **{st['beamer']} / {n}（{_pct(st['beamer'], n)}）** | 完整 Beamer 主题 {st['beamer_full']} 所 + 仅配色/校徽包 {st['beamer_colors_only']} 所；985 为 {st['beamer_985']}/{len(t985)}，港澳 {st['beamer_hkmo']}/{len(hk)}，海外名校 {st['beamer_overseas']}/{len(ov)}，科研院所 {st['beamer_research']}/{len(ri)} |",
         "",
         "图例：✅ 直接复用真实模板 · 🟡 派生/仅配色（版式由 uni-slides 生成，`build_report.json` 中 `fidelity` 会如实标注）· ⚪ 需用户提供",
         "",
-        "💡 标注 `需首次发模板 (--save-school)` 的高校为校内网/SSO/WAF 门禁分发；只需把本校 `.pptx` 发给 Agent 一次即可永久缓存至 `~/.cache/uni-slides/`（同时解锁 PPTX 与派生 HTML），也欢迎通过 [模板提交 Issue](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml) 共建！",
+        "💡 标注 `需首次发模板 (--save-school)` 的高校/机构为校内网/SSO/WAF 门禁分发；只需把本校/本院所 `.pptx` 发给 Agent 一次即可永久缓存至 `~/.cache/uni-slides/`（同时解锁 PPTX 与派生 HTML），也欢迎通过 [模板提交 Issue](https://github.com/lalalalulu2/uni-slides/issues/new?template=submit-university-template.yml) 共建！",
         "",
     ]
 
@@ -148,7 +158,7 @@ def render_universities_md(st: dict) -> str:
             return
         lines.append(f"## {title}（{len(items)} 所）")
         lines.append("")
-        lines.append("| 高校 | 代码 | PPTX 模板来源 | HTML (Marp) | LaTeX (Beamer) |")
+        lines.append("| 高校 / 机构 | 代码 | PPTX 模板来源 | HTML (Marp) | LaTeX (Beamer) |")
         lines.append("| --- | --- | --- | --- | --- |")
         for u in items:
             lines.append(f"| {u['name_zh']} | `{u['id']}` | {_fmt_pptx(u)} | {_fmt_html(u)} | {_fmt_latex(u)} |")
@@ -157,10 +167,12 @@ def render_universities_md(st: dict) -> str:
     bt = st["by_tier"]
     _emit_section("一、985 工程高校", bt["985"])
     _emit_section("二、中国科学院大学", bt["ucas"])
-    _emit_section("三、港澳顶尖名校", bt["hk_mo"])
-    _emit_section("四、双一流（非 211）高热度高校", bt["double_first_class"])
-    _emit_section("五、超人气新型研究型 / 中外合办 / 特色工科名校", bt["featured"])
-    _emit_section("六、211 工程高校（非 985）", bt["211"])
+    _emit_section("三、中科院核心院所与科研实验室", bt["research_institute"])
+    _emit_section("四、港澳顶尖名校", bt["hk_mo"])
+    _emit_section("五、海外顶尖名校（北美 / 英国 / 新加坡 / 欧陆 / 亚太）", bt["overseas"])
+    _emit_section("六、双一流（非 211）高热度高校", bt["double_first_class"])
+    _emit_section("七、新型研究型 / 中外合办 / 医药财经政法及特色强校", bt["featured"])
+    _emit_section("八、211 工程高校（非 985）", bt["211"])
 
     if st["workplace"]:
         lines.append(f"## 附：内置职场商务模板（{st['workplace_templates']} 套）")
@@ -182,20 +194,22 @@ def readme_patches(st: dict) -> list[tuple[str, str]]:
     """(regex, replacement) pairs that keep README numbers in sync with the catalog."""
     n, t985 = st["total"], len(st["by_tier"]["985"])
     hk = len(st["by_tier"]["hk_mo"])
+    ov = len(st["by_tier"]["overseas"])
+    ri = len(st["by_tier"]["research_institute"])
     return [
         (r"985%20覆盖-\d+%2F\d+%20\([\d.]+%25\)", f"985%20覆盖-{st['pptx_985']}%2F{t985}%20({_pct(st['pptx_985'], t985).rstrip('%')}%25)"),
         (r"公开直用-\d+%20高校%20%2B%20\d+%20套商务模板", f"公开直用-{st['pptx']}%20高校%20%2B%20{st['workplace_templates']}%20套商务模板"),
         (r"Skill%20体积-~\d+%20KB", f"Skill%20体积-~{st['size_kb']}%20KB"),
         (r"查我的学校（\d+ 所）", f"查我的学校（{n} 所）"),
-        (r"已完整收录 \*\*\d+ 所高热度高校\*\*", f"已完整收录 **{n} 所高热度高校**"),
-        (r"\| \*\*PPTX / POTX\*\* \| \*\*\d+ / \d+ 所（[\d.]+%）\*\* \| \*\*\d+/\d+ 所 985（[\d.]+%）\*\* \+ \d+/\d+ 所 211 \+ 港澳 \d+/\d+",
-         f"| **PPTX / POTX** | **{st['pptx']} / {n} 所（{_pct(st['pptx'], n)}）** | **{st['pptx_985']}/{t985} 所 985（{_pct(st['pptx_985'], t985)}）** + {st['pptx_211']}/{len(st['by_tier']['211'])} 所 211 + 港澳 {st['pptx_hkmo']}/{hk}"),
+        (r"已完整收录 \*\*\d+ 所(?:高校与科研院所|高热度高校|高校)\*\*", f"已完整收录 **{n} 所高校与科研院所**"),
+        (r"\| \*\*PPTX / POTX\*\* \| \*\*\d+ / \d+ 所（[\d.]+%）\*\* \| \*\*\d+/\d+ 所 985（[\d.]+%）\*\* \+ \d+/\d+ 所 211 \+ 港澳 \d+/\d+(?: \+ 海外名校 \d+/\d+)?",
+         f"| **PPTX / POTX** | **{st['pptx']} / {n} 所（{_pct(st['pptx'], n)}）** | **{st['pptx_985']}/{t985} 所 985（{_pct(st['pptx_985'], t985)}）** + {st['pptx_211']}/{len(st['by_tier']['211'])} 所 211 + 港澳 {st['pptx_hkmo']}/{hk} + 海外名校 {st['pptx_overseas']}/{ov}"),
         (r"\| \*\*HTML \(Marp\)\*\* \| \*\*\d+ / \d+ 所（[\d.]+%）\*\* \| 含 \*\*\d+ 所\*\*原生 Marp 主题",
          f"| **HTML (Marp)** | **{st['html']} / {n} 所（{_pct(st['html'], n)}）** | 含 **{st['marp_native']} 所**原生 Marp 主题"),
-        (r"\| \*\*LaTeX \(Beamer\)\*\* \| \*\*\d+ / \d+ 所（[\d.]+%）\*\* \| \*\*\d+/\d+ 全部 985（[\d.]+%）\*\* \+ \*\*\d+/\d+ 港澳名校\*\*",
-         f"| **LaTeX (Beamer)** | **{st['beamer']} / {n} 所（{_pct(st['beamer'], n)}）** | **{st['beamer_985']}/{t985} 全部 985（{_pct(st['beamer_985'], t985)}）** + **{st['beamer_hkmo']}/{hk} 港澳名校**"),
-        (r"查看全部 \d+ 所高校", f"查看全部 {n} 所高校"),
-        (r"为什么收录 \d+ 所高校 \+ 工作单位适配却只有 ~\d+ KB", f"为什么收录 {n} 所高校 + 工作单位适配却只有 ~{st['size_kb']} KB"),
+        (r"\| \*\*LaTeX \(Beamer\)\*\* \| \*\*\d+ / \d+ 所（[\d.]+%）\*\* \| \*\*\d+/\d+ 全部 985（[\d.]+%）\*\* \+ \*\*\d+/\d+ 港澳名校\*\*(?: \+ \*\*\d+/\d+ 海外名校\*\* \+ \*\*\d+ 所科研院所\*\*)?",
+         f"| **LaTeX (Beamer)** | **{st['beamer']} / {n} 所（{_pct(st['beamer'], n)}）** | **{st['beamer_985']}/{t985} 全部 985（{_pct(st['beamer_985'], t985)}）** + **{st['beamer_hkmo']}/{hk} 港澳名校** + **{st['beamer_overseas']}/{ov} 海外名校** + **{st['beamer_research']} 所科研院所**"),
+        (r"查看全部 \d+ 所(?:高校与科研院所|高校)", f"查看全部 {n} 所高校与科研院所"),
+        (r"为什么收录 \d+ 所(?:高校与科研院所|高校) \+ 工作单位适配却只有 ~\d+ KB", f"为什么收录 {n} 所高校与科研院所 + 工作单位适配却只有 ~{st['size_kb']} KB"),
         (r"Skill 本体仅 ~\d+ KB", f"Skill 本体仅 ~{st['size_kb']} KB"),
         (r"纯独立复制安装（~\d+ KB", f"纯独立复制安装（~{st['size_kb']} KB"),
     ]
