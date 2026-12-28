@@ -246,7 +246,12 @@ def _render_inline_math_in_slide(slide: Any) -> int:
         for para in tf.paragraphs:
             for run in list(para.runs):
                 txt = run.text or ""
-                if "$" not in txt or not _text_has_inline_math(txt):
+                if "$" not in txt:
+                    continue
+                if not _text_has_inline_math(txt):
+                    if r"\$" in txt:
+                        run.text = txt.replace(r"\$", "$")
+                        rewritten += 1
                     continue
                 segs = _inline_math_segments(txt)
                 if not segs:

@@ -1266,3 +1266,40 @@ def test_docs_numbers_in_sync_with_catalog() -> None:
         cwd=REPO_ROOT,
     )
     assert proc.returncode == 0, proc.stderr + proc.stdout
+
+
+def test_escaped_literal_dollar_unescaped_without_math() -> None:
+    import render_pptx as rp
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    tb1 = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1))
+    tb1.text_frame.text = r"单价 \$50，区间 \$5 到 \$10"
+    tb2 = slide.shapes.add_textbox(Inches(1), Inches(2.5), Inches(6), Inches(1))
+    tb2.text_frame.text = r"预算 \$100，复杂度 $O(n^2)$"
+    rewritten = rp._render_inline_math_in_slide(slide)
+    assert rewritten == 2
+    assert tb1.text_frame.text == "单价 $50，区间 $5 到 $10"
+    assert tb2.text_frame.text == "预算 $100，复杂度 O(n2)"
+
+
+def test_network_failure_state_isolated_and_hint_scoped(monkeypatch: Any, tmp_path: Path) -> None:
+    import netutil
+    from discover_template import ensure_school_templates
+
+    monkeypatch.setenv("UNI_SLIDES_CACHE_DIR", str(tmp_path / "net_iso"))
+
+    # 1. Hint distinguishes GitHub failures vs non-GitHub (.edu.cn / presentationgo) failures
+    assert "UNI_SLIDES_GH_PROXY" in netutil.failure_hint_for(["https://raw.githubusercontent.com/org/repo/main/a.pptx"])
+    assert "UNI_SLIDES_GH_PROXY" in netutil.failure_hint_for(["git clone org/repo"])
+    non_gh_hint = netutil.failure_hint_for(["https://www.presentationgo.com/download/x/"])
+    assert "UNI_SLIDES_GH_PROXY" not in non_gh_hint
+
+    # 2. Previous process failures must not leak into subsequent ensure_school_templates() calls
+    netutil.record_failure("https://github.com/stale/repo.git")
+    res = ensure_school_templates("兰州大学", ["pptx"], auto_fetch=False, search_github=False)
+    assert res["network_errors"] == []
+    assert "network_hint" not in res
+

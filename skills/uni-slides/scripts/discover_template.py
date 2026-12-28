@@ -54,7 +54,7 @@ from common import (
 )
 from inspect_beamer_template import inspect_beamer_template
 from inspect_pptx_template import inspect_pptx_template
-from netutil import CURL_STALL_ARGS, FAILED_FETCHES, FAILURE_HINT, GIT_STALL_ARGS, candidate_urls, github_repo_url, log, record_failure, short_url, step
+from netutil import CURL_STALL_ARGS, FAILED_FETCHES, FAILURE_HINT, GIT_STALL_ARGS, candidate_urls, clear_failures, failure_hint_for, github_repo_url, log, record_failure, short_url, step
 
 CATALOG_PATH = TEMPLATES_DIR / "catalog.json"
 GIT_ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
@@ -1496,6 +1496,7 @@ def ensure_school_templates(
 ) -> dict[str, Any]:
     """Resolve a university or workplace organization by name/alias and ensure real templates
     are cached locally under `~/.cache/uni-slides/universities/<id>/`."""
+    clear_failures()
     # 1. Resolve catalog entry first (exact ID/alias or built-in workplace style preset)
     #    so e.g. 'swufe' never collides with cached 'swu' and '极简白' resolves to workplace:minimal_cn
     cat_entry, implicit_variant = find_catalog_entry_with_variant(school_query)
@@ -1721,6 +1722,9 @@ def ensure_school_templates(
         (uni_dir / "theme.json").write_text(json.dumps(theme, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         _register_university(theme)
 
+    all_ready = bool(fmt_reports) and all(v.get("ready") for v in fmt_reports.values())
+    effective_network_errors = [] if all_ready else list(FAILED_FETCHES)
+
     return {
         "school_query": school_query,
         "school_id": school_id,
@@ -1734,9 +1738,10 @@ def ensure_school_templates(
         "formats": fmt_reports,
         "any_real_template_ready": any(v.get("ready") for v in fmt_reports.values()),
         "requires_user_template": any(v.get("requires_user_template") for v in fmt_reports.values()),
-        # Non-empty => some downloads failed: a missing format may be a NETWORK problem, not a private template.
-        "network_errors": list(FAILED_FETCHES),
-        **({"network_hint": FAILURE_HINT} if FAILED_FETCHES else {}),
+        # Non-empty only when at least one requested format failed after downloads failed
+        # (transient fallback retries that still succeeded must not trigger false network_hint).
+        "network_errors": effective_network_errors,
+        **({"network_hint": failure_hint_for(effective_network_errors)} if effective_network_errors else {}),
     }
 
 

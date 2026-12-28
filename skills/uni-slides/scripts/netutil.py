@@ -39,6 +39,10 @@ def record_failure(what: str) -> None:
         FAILED_FETCHES.append(what)
 
 
+def clear_failures() -> None:
+    FAILED_FETCHES.clear()
+
+
 def gh_proxy_prefix() -> str:
     p = os.environ.get("UNI_SLIDES_GH_PROXY", "").strip()
     if p and not p.endswith("/"):
@@ -89,3 +93,15 @@ FAILURE_HINT = (
     "下载 GitHub 资源失败或过慢：可设置环境变量 UNI_SLIDES_GH_PROXY=<前缀式 GitHub 镜像> 后重试，"
     "或让用户手动下载模板文件后通过 --template <path.pptx> --save-org 导入。"
 )
+
+NON_GH_FAILURE_HINT = (
+    "下载上游模板失败或过慢（可能是目标站点限速或网络波动）：请检查网络连接后重试，"
+    "或手动下载模板文件后通过 --template <path.pptx> --save-org 导入。"
+)
+
+
+def failure_hint_for(failures: list[str]) -> str:
+    """Return a GitHub-mirror hint only when a GitHub URL/clone failed; otherwise a general network hint."""
+    if any(is_github_url(item) or item.startswith("git clone ") for item in failures):
+        return FAILURE_HINT
+    return NON_GH_FAILURE_HINT

@@ -103,7 +103,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Render a .pptx/.pdf deck to PNGs + contact sheet for visual QA.")
     ap.add_argument("deck", type=Path, help="Path to .pptx or .pdf")
     ap.add_argument("--out", type=Path, default=None, help="Output dir (default: <deck_dir>/preview)")
-    ap.add_argument("--dpi", type=int, default=60, help="Per-slide PNG resolution (default 60)")
+    ap.add_argument("--dpi", type=int, default=110, help="Per-slide PNG resolution (default 110)")
     ap.add_argument("--cols", type=int, default=4, help="Contact sheet columns (default 4)")
     args = ap.parse_args()
 
