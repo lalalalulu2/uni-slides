@@ -205,6 +205,32 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
     all_layouts = _all_slide_layouts(prs)
     slide_w = float(prs.slide_width or 1)
     slide_h = float(prs.slide_height or 1)
+    # Track which slide masters are actually referenced by sample slides or carry non-full-photo branding (e.g. NUFE M1 vs unused blank M0)
+    used_master_ids: set[int] = set()
+    for sl in prs.slides:
+        try:
+            used_master_ids.add(id(sl.slide_layout.slide_master))
+        except Exception:
+            pass
+
+    master_has_logo_or_decor: dict[int, bool] = {}
+    for mi, master in enumerate(prs.slide_masters):
+        has_decor = False
+        for container in (master, *master.slide_layouts):
+            try:
+                for sh in container.shapes:
+                    if getattr(sh, "is_placeholder", False):
+                        continue
+                    if _safe_shape_type(sh) == MSO_SHAPE_TYPE.PICTURE:
+                        if not (((sh.width or 0) / slide_w) >= 0.85 and ((sh.height or 0) / slide_h) >= 0.85):
+                            has_decor = True
+                            break
+            except Exception:
+                pass
+            if has_decor:
+                break
+        master_has_logo_or_decor[mi] = has_decor or (id(master) in used_master_ids)
+
     layouts_info: list[dict[str, Any]] = []
     partname_to_idx: dict[str, int] = {}
     for idx, (master_idx, layout) in enumerate(all_layouts):
@@ -245,6 +271,7 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
             "master_index": master_idx,
             "name": layout.name or f"Layout {idx}",
             "has_full_photo_bg": has_full_photo_bg,
+            "master_branded": master_has_logo_or_decor.get(master_idx, False),
             "placeholders": phs,
         })
 
@@ -295,8 +322,9 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
 
     layout_map: dict[str, int] = {}
 
-    # 1. Cover: prefer explicit title/cover layout names or CENTER_TITLE before falling back to index 0
-    for lay in layouts_info:
+    # 1. Cover: prefer explicit title/cover layout names or CENTER_TITLE (preferring branded/used masters over blank unused M0!)
+    branded_first = sorted(layouts_info, key=lambda l: (0 if l.get("master_branded") else 1, l["index"]))
+    for lay in branded_first:
         nm_low = lay["name"].strip().lower()
         if (
             name_match(lay, ("封面", "title slide", "标题幻灯片", "標題投影片", "full title", "simple title", "title opener", "首页", "cover"))
@@ -305,10 +333,10 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
         ):
             layout_map["cover"] = lay["index"]
             break
-    layout_map.setdefault("cover", 0)
+    layout_map.setdefault("cover", branded_first[0]["index"] if branded_first else 0)
 
     # 2. TOC (separate from section!)
-    for lay in layouts_info:
+    for lay in branded_first:
         if lay["index"] == layout_map["cover"]:
             continue
         if name_match(lay, ("目录", "outline", "contents", "toc", "agenda")):
@@ -316,15 +344,18 @@ def _describe_layouts(prs: Presentation) -> tuple[list[dict[str, Any]], dict[str
             break
 
     # 3. Section divider
-    for lay in layouts_info:
+    for lay in branded_first:
         if lay["index"] in (layout_map["cover"], layout_map.get("toc")):
             continue
         if name_match(lay, ("节标题", "章节", "section", "过渡", "分隔", "divider")):
             layout_map["section"] = lay["index"]
             break
 
-    # Prefer clean non-photo-background masters for content/two-column/table slides (e.g. HKUST-GZ M4 white over M3 dark photo!)
-    light_first = sorted(layouts_info, key=lambda l: (1 if l.get("has_full_photo_bg") else 0, l["index"]))
+    # Prefer clean non-photo-background masters (and branded/used masters over empty unused M0!) for content/two-column/table slides
+    light_first = sorted(
+        layouts_info,
+        key=lambda l: (1 if l.get("has_full_photo_bg") else 0, 0 if l.get("master_branded") else 1, l["index"]),
+    )
 
     # 4. Comparison & Two-column: require >=2 real body/object slots so misnamed layouts
     #    (e.g. HKUST-GZ `Comparison` which only has 1 TITLE) never hijack two-column slides!

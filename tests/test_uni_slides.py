@@ -209,17 +209,26 @@ def test_byot_beamer_sty_adaptation(tmp_path: Path) -> None:
 def test_verify_catalog_offline_and_slim_skill_dir() -> None:
     res = verify_catalog(check_remote=False)
     assert res["ok"] is True, f"Catalog validation failed: {res['errors']}"
-    assert res["coverage"]["total"] >= 213
+    assert res["coverage"]["total"] >= 253
     assert res["coverage"]["tier_985"] == 39
     assert res["coverage"]["tier_211"] == 76
+    assert res["coverage"]["tier_ucas"] == 1
+    assert res["coverage"]["tier_double_first_class"] == 31
+    # All 147 official 2nd-Round Double First-Class universities covered 100%!
+    assert (
+        res["coverage"]["tier_985"]
+        + res["coverage"]["tier_211"]
+        + res["coverage"]["tier_ucas"]
+        + res["coverage"]["tier_double_first_class"]
+        == 147
+    )
     assert res["coverage"]["tier_hk_mo"] == 8
-    assert res["coverage"]["tier_double_first_class"] >= 16
-    assert res["coverage"]["tier_featured"] >= 30
+    assert res["coverage"]["tier_featured"] >= 54
     assert res["coverage"]["tier_overseas"] >= 39
     assert res["coverage"]["tier_research_institute"] >= 4
-    assert res["coverage"]["pptx"] >= 146
+    assert res["coverage"]["pptx"] >= 162
     assert res["coverage"]["marp"] >= 18
-    assert res["coverage"]["beamer"] >= 141
+    assert res["coverage"]["beamer"] >= 157
 
     # Ensure Skill directory itself remains lightweight with zero bundled upstream binaries
     upstream_dirs = list(TEMPLATES_DIR.glob("*/upstream"))
@@ -1335,9 +1344,29 @@ def test_overseas_and_research_institute_expansion_and_beamercolortheme(tmp_path
         ("西南政法大学", "swupl"),
         ("兰州大学", "lzu"),
         ("南京理工大学", "njust"),
+        ("上海中医药大学", "shutcm"),
+        ("南京中医药大学", "njucm"),
+        ("北京协和医学院", "pumc"),
+        ("中央美术学院", "cafa"),
+        ("中国美术学院", "caa"),
+        ("上海体育大学", "sus"),
+        ("广州医科大学", "gzhmu"),
+        ("上海理工大学", "usst"),
+        ("南京财经大学", "nufe"),
+        ("南京审计大学", "nau"),
+        ("北京信息科技大学", "bistu"),
+        ("湖南农业大学", "hunau"),
+        ("河南师范大学", "htu"),
+        ("重庆医科大学", "cqmu"),
     ]:
         hit = find_catalog_entry(query)
         assert hit is not None and hit["id"] == expected_id, f"'{query}' resolved to {hit and hit['id']}, expected {expected_id}"
+
+    # Verify UTF-8 + GBK ZIP filename decoding (handles both macOS/Linux UTF-8 and Windows GBK Chinese ZIPs)
+    utf8_mojibake = "南中医校庆.pptx".encode("utf-8").decode("cp437")
+    gbk_mojibake = "南京财经大学模板2.pptx".encode("gbk").decode("cp437")
+    assert dt._decode_zip_name(utf8_mojibake) == "南中医校庆.pptx"
+    assert dt._decode_zip_name(gbk_mojibake) == "南京财经大学模板2.pptx"
 
     # Verify newly patched LZU (985) + Stanford + HKUST(GZ) multi-variant specs
     lzu = find_catalog_entry("兰州大学")

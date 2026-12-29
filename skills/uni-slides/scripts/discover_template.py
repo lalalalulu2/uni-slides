@@ -398,9 +398,15 @@ def _normalize_potx_to_pptx(src: Path, dst: Path) -> None:
 
 def _decode_zip_name(raw_name: str) -> str:
     try:
-        return raw_name.encode("cp437").decode("gbk")
+        raw_bytes = raw_name.encode("cp437")
     except Exception:
         return raw_name
+    for enc in ("utf-8", "gb18030", "gbk"):
+        try:
+            return raw_bytes.decode(enc)
+        except Exception:
+            continue
+    return raw_name
 
 
 class _RangeHTTPFile(io.RawIOBase):

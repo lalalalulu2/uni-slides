@@ -1,4 +1,4 @@
-# 高校与科研院所真实模板支持矩阵（共 213 所：985 / 211 / 中科院院所 / 港澳 / 海外顶尖名校 / 双一流与特色强校）
+# 高校与科研院所真实模板支持矩阵（共 252 所：全部 147 所双一流 / 港澳 / 海外顶尖名校 / 中科院院所 / 国内特色强校）
 
 > 本表由 [`scripts/generate_universities_doc.py`](../scripts/generate_universities_doc.py) 根据 [`catalog.json`](../skills/uni-slides/templates/catalog.json) 自动生成，请勿手改；CI 会用 `--check` 校验同步。
 
@@ -6,9 +6,9 @@
 
 | 格式 | 覆盖校数 | 说明 |
 | --- | --- | --- |
-| **PPTX / POTX** | **146 / 213（68.5%）** | 985 达 **38/39（97.4%）**，港澳名校 6/8，海外名校 20/39 |
-| **HTML (Marp)** | **148 / 213（69.5%）** | 其中 **18** 所为原生 Marp 主题，其余由真实 PPTX 的校徽/底图/校色派生 |
-| **LaTeX (Beamer)** | **147 / 213（69.0%）** | 完整 Beamer 主题 141 所 + 仅配色/校徽包 6 所；985 为 39/39，港澳 7/8，海外名校 38/39，科研院所 4/4 |
+| **PPTX / POTX** | **162 / 252（64.3%）** | 985 达 **38/39（97.4%）**，全部双一流 104/147，港澳名校 6/8，海外名校 20/39 |
+| **HTML (Marp)** | **164 / 252（65.1%）** | 其中 **18** 所为原生 Marp 主题，其余由真实 PPTX 的校徽/底图/校色派生 |
+| **LaTeX (Beamer)** | **163 / 252（64.7%）** | 完整 Beamer 主题 157 所 + 仅配色/校徽包 6 所；985 为 39/39，双一流 79/147，港澳 7/8，海外名校 38/39，科研院所 4/4 |
 
 图例：✅ 直接复用真实模板 · 🟡 派生/仅配色（版式由 uni-slides 生成，`build_report.json` 中 `fidelity` 会如实标注）· ⚪ 需用户提供
 
@@ -130,7 +130,7 @@
 | 韩国科学技术院 | `kaist` | ✅ [官网直链 (`me.kaist.ac.kr`)](https://me.kaist.ac.kr/data/data_010100.html?down=2415412181_ucpNCx8L_20250401071900.Zip&file_name=ME+PPT+Template.Zip&size=9999577&board_name=upload/board5) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`mewspring/kaist-beamer-template`](https://github.com/mewspring/kaist-beamer-template) |
 | 国立台湾大学 | `ntu-tw` | ✅ [官网直链 (`ga.ntu.edu.tw`)](https://ga.ntu.edu.tw/main_ch/fileRename/fileRename/136/2203/1/8/PPt.pptx) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`liangchenn/ntu-beamer-template`](https://github.com/liangchenn/ntu-beamer-template) |
 
-## 六、双一流（非 211）高热度高校（16 所）
+## 六、双一流（非 211）全部高校（31 所）
 
 | 高校 / 机构 | 代码 | PPTX 模板来源 | HTML (Marp) | LaTeX (Beamer) |
 | --- | --- | --- | --- | --- |
@@ -150,8 +150,23 @@
 | 南京林业大学 | `njfu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`jiangtengkexin/NJFU-Beamer-Theme`](https://github.com/jiangtengkexin/NJFU-Beamer-Theme) |
 | 南京医科大学 | `njmu` | ✅ [`18751776273/njmu-medical-ppt-skill`](https://github.com/18751776273/njmu-medical-ppt-skill) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
 | 天津工业大学 | `tiangong` | ✅ [`hornhuang/ppt_themes`](https://github.com/hornhuang/ppt_themes) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 中央美术学院 | `cafa` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 中央戏剧学院 | `chntheatre` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 中国音乐学院 | `ccmusic` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 北京协和医学院 | `pumc` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 中国人民公安大学 | `ppsuc` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 天津中医药大学 | `tjutcm` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 上海海洋大学 | `shou` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 上海中医药大学 | `shutcm` | ✅ [官网直链 (`www.shutcm.edu.cn`)](https://www.shutcm.edu.cn/_upload/article/files/9b/72/0e19047d4534953fce3dbedf015b/f0001353-f78b-4b38-86f9-e4c7532646d8.pptx) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 上海体育大学 | `sus` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 上海音乐学院 | `shcmusic` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 南京中医药大学 | `njucm` | ✅ [官网直链 (`www.njucm.edu.cn`)](https://www.njucm.edu.cn/_upload/article/files/92/20/4c6f3d0e4344a90c6b457cf20a44/72b69fe3-c316-4c52-903a-4a5c042f1309.zip) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 中国美术学院 | `caa` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 广州中医药大学 | `gzucm` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 广州医科大学 | `gzhmu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
+| 成都中医药大学 | `cdutcm` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ⚪ 需提供 `.sty` |
 
-## 七、新型研究型 / 中外合办 / 医药财经政法及特色强校（30 所）
+## 七、新型研究型 / 中外合办 / 医药财经政法及特色强校（54 所）
 
 | 高校 / 机构 | 代码 | PPTX 模板来源 | HTML (Marp) | LaTeX (Beamer) |
 | --- | --- | --- | --- | --- |
@@ -185,6 +200,30 @@
 | 长沙理工大学 | `csust` | ✅ [`mytechdream/CSUST-Thesis-PPT-template`](https://github.com/mytechdream/CSUST-Thesis-PPT-template) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
 | 上海师范大学 | `shnu` | ✅ [官网直链 (`segs.shnu.edu.cn`)](https://segs.shnu.edu.cn/_upload/article/files/75/bf/0d88198b45129dfd23cc51d9b407/63a4d690-f0dc-4755-98bd-9c690877023e.pptx) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
 | 桂林电子科技大学 | `guet` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`wrm244/GUETBeamer`](https://github.com/wrm244/GUETBeamer) |
+| 上海理工大学 | `usst` | ✅ [`hunqianmeng/USST-Defense-Templates`](https://github.com/hunqianmeng/USST-Defense-Templates)；另含可选：`--variant library_blue` (上理新馆青阶学术版) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`usstxw/usst-beamer-template`](https://github.com/usstxw/usst-beamer-template) |
+| 上海海事大学 | `shmtu` | ✅ [`hornhuang/ppt_themes`](https://github.com/hornhuang/ppt_themes) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`a645162/SHMTU-Beamer-Theme`](https://github.com/a645162/SHMTU-Beamer-Theme) |
+| 上海电力大学 | `shiep` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`SUEPaper/LaTeX-Talk`](https://github.com/SUEPaper/LaTeX-Talk) |
+| 江苏科技大学 | `just` | ✅ [官网直链 (`justmeti.just.edu.cn`)](https://justmeti.just.edu.cn/_upload/article/files/ce/0b/a5f68dd4401a88866a61cacedb64/6e11de05-2ce2-4405-8a55-1e6781393cc1.pptx) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 浙江理工大学 | `zstu` | ✅ [`hornhuang/ppt_themes`](https://github.com/hornhuang/ppt_themes) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`spartajet/zstu-beamer`](https://github.com/spartajet/zstu-beamer) |
+| 中国计量大学 | `cjlu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`Andre-0411/hiTouyingBeamer`](https://github.com/Andre-0411/hiTouyingBeamer) |
+| 东莞理工学院 | `dgut` | ✅ [官网直链 (`zfx.dgut.edu.cn`)](https://zfx.dgut.edu.cn/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=1545777995&wbfileid=92119C5D133FC45E3B4CEDCFF2E13977) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 西安建筑科技大学 | `xauat` | ✅ [官网直链 (`som.xauat.edu.cn`)](https://som.xauat.edu.cn/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=1549167910&wbfileid=1C6E906A8DBB8540EFDF2AAF886449DE) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 哈尔滨理工大学 | `hrbust` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`ryx1447368303-spec/HRBUST-ACM-ICPC-Beamer-Theme`](https://github.com/ryx1447368303-spec/HRBUST-ACM-ICPC-Beamer-Theme) |
+| 河南理工大学 | `hpu` | ✅ [`hornhuang/ppt_themes`](https://github.com/hornhuang/ppt_themes) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`potatogood/HPU_Beamer_Template`](https://github.com/potatogood/HPU_Beamer_Template) |
+| 兰州交通大学 | `lzjtu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`xiaozhou-67/LZU-Beamer-Slide`](https://github.com/xiaozhou-67/LZU-Beamer-Slide) |
+| 江西师范大学 | `jxnu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`JXNUACS/JXNU-Beamer-Template`](https://github.com/JXNUACS/JXNU-Beamer-Template) |
+| 河南师范大学 | `htu` | ✅ [官网直链 (`www.htu.edu.cn`)](https://www.htu.edu.cn/_upload/article/files/ee/39/b26d0f8e497a94cc347c7c992a73/1f3614ca-a3d9-4862-813b-04468ea6da2c.zip)；另含可选：`--variant official_red` (河南师大官方红版（厚德博学）) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 天津师范大学 | `tjnu` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`zhangb-dev/college-beamer`](https://github.com/zhangb-dev/college-beamer) |
+| 四川师范大学 | `sicnu` | ✅ [`hornhuang/ppt_themes`](https://github.com/hornhuang/ppt_themes) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`maryfengwr/sicnu-beamer`](https://github.com/maryfengwr/sicnu-beamer) |
+| 重庆医科大学 | `cqmu` | ✅ [官网直链 (`vi.cqmu.edu.cn`)](https://vi.cqmu.edu.cn/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=1722718695&wbfileid=24425831A271B07C121F3015D79F46E6) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 南京财经大学 | `nufe` | ✅ [官网直链 (`www.nufe.edu.cn`)](https://www.nufe.edu.cn/img/ppt.zip) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ✅ [`betelgit/NUFE-Beamer-Theme`](https://github.com/betelgit/NUFE-Beamer-Theme) |
+| 南京审计大学 | `nau` | ✅ [官网直链 (`sxy.nau.edu.cn`)](https://sxy.nau.edu.cn/_upload/article/files/4f/32/7526f1d44bb6a4e18e5376d5faed/2d421020-e96a-4d76-8105-e85e5321db8a.pptx) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 浙江财经大学 | `zufe` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`Y1fanHE/zufe-beamer-template`](https://github.com/Y1fanHE/zufe-beamer-template) |
+| 广东外语外贸大学 | `gdufs` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`KELP0122/GDUFS_beamer_typeA`](https://github.com/KELP0122/GDUFS_beamer_typeA) |
+| 北京建筑大学 | `bucea` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`VIP233333/BUCEA-beamer`](https://github.com/VIP233333/BUCEA-beamer) |
+| 北京信息科技大学 | `bistu` | ✅ [官网直链 (`vi.bistu.edu.cn`)](https://vi.bistu.edu.cn/docs/2024-05/956e7c7cac3d49a4868acb9a5417258f.pptx)；另含可选：`--variant work_summary` (北信息官方VI·工作总结通用版) / `--variant international` (北信息官方VI·国际交流通用版) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 湖南农业大学 | `hunau` | ✅ [官网直链 (`www.hunau.edu.cn`)](https://www.hunau.edu.cn/zjnd/whbs/sjxxsbxt/dmtbgxt/202005/P020200512412710617407.zip)；另含可选：`--variant official_red` (湘农官方VI·常规红版) | 🟡 由真实 PPTX 派生（校徽/底图/校色 + 通用版式） | ⚪ 需提供 `.sty` |
+| 西南科技大学 | `swust` | 需首次发模板 (`--save-school`) | ⚪ 需提供模板 | ✅ [`wysng/swust_beamer`](https://github.com/wysng/swust_beamer) |
 
 ## 八、211 工程高校（非 985）（76 所）
 

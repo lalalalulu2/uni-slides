@@ -60,15 +60,19 @@ def compute_stats(data: dict) -> dict:
     by_tier = {t: [u for u in unis if u.get("tier") == t] for t in UNIVERSITY_TIERS}
     workplace = [u for u in entries if u.get("tier") == "workplace_preset"]
     wp_templates = sum((1 if _has(u, "pptx") else 0) + len((u.get("sources") or {}).get("pptx_variants") or []) for u in workplace)
+    dfc_all = by_tier["985"] + by_tier["211"] + by_tier["ucas"] + by_tier["double_first_class"]
     return {
         "unis": unis,
         "by_tier": by_tier,
         "workplace": workplace,
         "total": len(unis),
+        "dfc_total": len(dfc_all),
         "workplace_templates": wp_templates,
         "pptx": sum(_has(u, "pptx") for u in unis),
         "pptx_985": sum(_has(u, "pptx") for u in by_tier["985"]),
         "pptx_211": sum(_has(u, "pptx") for u in by_tier["211"]),
+        "pptx_dfc": sum(_has(u, "pptx") for u in dfc_all),
+        "pptx_dfc_non211": sum(_has(u, "pptx") for u in by_tier["double_first_class"]),
         "pptx_hkmo": sum(_has(u, "pptx") for u in by_tier["hk_mo"]),
         "pptx_overseas": sum(_has(u, "pptx") for u in by_tier["overseas"]),
         "marp_native": sum(_has(u, "marp") for u in unis),
@@ -77,6 +81,7 @@ def compute_stats(data: dict) -> dict:
         "beamer_full": sum(_has(u, "beamer") for u in unis),
         "beamer_colors_only": sum(_has(u, "beamer_collection_code") and not _has(u, "beamer") for u in unis),
         "beamer_985": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["985"]),
+        "beamer_dfc": sum(_has(u, "beamer", "beamer_collection_code") for u in dfc_all),
         "beamer_hkmo": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["hk_mo"]),
         "beamer_overseas": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["overseas"]),
         "beamer_research": sum(_has(u, "beamer", "beamer_collection_code") for u in by_tier["research_institute"]),
@@ -135,7 +140,7 @@ def render_universities_md(st: dict) -> str:
     ov = st["by_tier"]["overseas"]
     ri = st["by_tier"]["research_institute"]
     lines = [
-        f"# 高校与科研院所真实模板支持矩阵（共 {n} 所：985 / 211 / 中科院院所 / 港澳 / 海外顶尖名校 / 双一流与特色强校）",
+        f"# 高校与科研院所真实模板支持矩阵（共 {n} 所：全部 {st['dfc_total']} 所双一流 / 港澳 / 海外顶尖名校 / 中科院院所 / 国内特色强校）",
         "",
         "> 本表由 [`scripts/generate_universities_doc.py`](../scripts/generate_universities_doc.py) 根据 [`catalog.json`](../skills/uni-slides/templates/catalog.json) 自动生成，请勿手改；CI 会用 `--check` 校验同步。",
         "",
@@ -143,9 +148,9 @@ def render_universities_md(st: dict) -> str:
         "",
         "| 格式 | 覆盖校数 | 说明 |",
         "| --- | --- | --- |",
-        f"| **PPTX / POTX** | **{st['pptx']} / {n}（{_pct(st['pptx'], n)}）** | 985 达 **{st['pptx_985']}/{len(t985)}（{_pct(st['pptx_985'], len(t985))}）**，港澳名校 {st['pptx_hkmo']}/{len(hk)}，海外名校 {st['pptx_overseas']}/{len(ov)} |",
+        f"| **PPTX / POTX** | **{st['pptx']} / {n}（{_pct(st['pptx'], n)}）** | 985 达 **{st['pptx_985']}/{len(t985)}（{_pct(st['pptx_985'], len(t985))}）**，全部双一流 {st['pptx_dfc']}/{st['dfc_total']}，港澳名校 {st['pptx_hkmo']}/{len(hk)}，海外名校 {st['pptx_overseas']}/{len(ov)} |",
         f"| **HTML (Marp)** | **{st['html']} / {n}（{_pct(st['html'], n)}）** | 其中 **{st['marp_native']}** 所为原生 Marp 主题，其余由真实 PPTX 的校徽/底图/校色派生 |",
-        f"| **LaTeX (Beamer)** | **{st['beamer']} / {n}（{_pct(st['beamer'], n)}）** | 完整 Beamer 主题 {st['beamer_full']} 所 + 仅配色/校徽包 {st['beamer_colors_only']} 所；985 为 {st['beamer_985']}/{len(t985)}，港澳 {st['beamer_hkmo']}/{len(hk)}，海外名校 {st['beamer_overseas']}/{len(ov)}，科研院所 {st['beamer_research']}/{len(ri)} |",
+        f"| **LaTeX (Beamer)** | **{st['beamer']} / {n}（{_pct(st['beamer'], n)}）** | 完整 Beamer 主题 {st['beamer_full']} 所 + 仅配色/校徽包 {st['beamer_colors_only']} 所；985 为 {st['beamer_985']}/{len(t985)}，双一流 {st['beamer_dfc']}/{st['dfc_total']}，港澳 {st['beamer_hkmo']}/{len(hk)}，海外名校 {st['beamer_overseas']}/{len(ov)}，科研院所 {st['beamer_research']}/{len(ri)} |",
         "",
         "图例：✅ 直接复用真实模板 · 🟡 派生/仅配色（版式由 uni-slides 生成，`build_report.json` 中 `fidelity` 会如实标注）· ⚪ 需用户提供",
         "",
@@ -170,7 +175,7 @@ def render_universities_md(st: dict) -> str:
     _emit_section("三、中科院核心院所与科研实验室", bt["research_institute"])
     _emit_section("四、港澳顶尖名校", bt["hk_mo"])
     _emit_section("五、海外顶尖名校（北美 / 英国 / 新加坡 / 欧陆 / 亚太）", bt["overseas"])
-    _emit_section("六、双一流（非 211）高热度高校", bt["double_first_class"])
+    _emit_section("六、双一流（非 211）全部高校", bt["double_first_class"])
     _emit_section("七、新型研究型 / 中外合办 / 医药财经政法及特色强校", bt["featured"])
     _emit_section("八、211 工程高校（非 985）", bt["211"])
 
@@ -198,6 +203,7 @@ def readme_patches(st: dict) -> list[tuple[str, str]]:
     ri = len(st["by_tier"]["research_institute"])
     return [
         (r"985%20覆盖-\d+%2F\d+%20\([\d.]+%25\)", f"985%20覆盖-{st['pptx_985']}%2F{t985}%20({_pct(st['pptx_985'], t985).rstrip('%')}%25)"),
+        (r"双一流全收录-\d+%2F\d+%20\(100%25\)", f"双一流全收录-{st['dfc_total']}%2F{st['dfc_total']}%20(100%25)"),
         (r"公开直用-\d+%20高校%20%2B%20\d+%20套商务模板", f"公开直用-{st['pptx']}%20高校%20%2B%20{st['workplace_templates']}%20套商务模板"),
         (r"Skill%20体积-~\d+%20KB", f"Skill%20体积-~{st['size_kb']}%20KB"),
         (r"查我的学校（\d+ 所）", f"查我的学校（{n} 所）"),
